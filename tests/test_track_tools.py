@@ -56,7 +56,7 @@ class EnduranceTool(unittest.TestCase):
 class TrackToolsUi(unittest.TestCase):
     def test_panel_sidebar_palette_wired(self):
         for x in ['id="trackTools"', 'id="toolPrecision"', 'id="toolSprint"',
-                  'id="toolFreestyle"', 'id="toolEndurance"', 'href="#trackTools"',
+                  'id="toolFreestyle"', 'id="toolEndurance"', 'href="#/track-tools"',
                   "function precisionTool()", "function sprintTool()",
                   "function freestyleTool()", "function enduranceTool()",
                   "'tool:precision'", "'tool:sprint'", "'tool:freestyle'",

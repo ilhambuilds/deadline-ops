@@ -43,7 +43,7 @@ class UiPolish(unittest.TestCase):
  def test_mockup_typography_inter_no_mono_ui(self):
   for x in ["Mockup typography",".hero h1{font-weight:700",".sidebar a{font-weight:500",".badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}",".count{font-family:var(--font);font-weight:700","-webkit-font-smoothing:antialiased"]:
    self.assertIn(x,HTML)
-  self.assertIn("deadline-ops-v10",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
+  self.assertIn("deadline-ops-v11",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
 
  def test_mockup_background_and_font_scale(self):
   for x in ["Mockup background and font","background:radial-gradient(720px 340px at 31% 7%","rgba(145,6,28,.72)","linear-gradient(180deg,#00030f","body{font-size:14px",".hero h1{font-size:clamp(38px,3.4vw,46px);font-weight:680",".sidebar a{display:flex;width:100%;font-size:14px;font-weight:450"]:
@@ -63,6 +63,25 @@ class CleanDashboardUi(unittest.TestCase):
   for x in ["Thin wordmark",".sidebar .brand{font-weight:300",".brandtext{font-weight:300}","body,button,input,select,textarea{font-weight:350}","Deadline Ops minimal icon logo","Transparent logo + gradient thin wordmark","background-clip:text","linear-gradient(92deg,#7dd3fc"]:
    self.assertIn(x,HTML)
   self.assertIn("<small>ALWAYS ON TIME</small>",HTML);self.assertNotIn("DEADLINE "+"OS",HTML)
-  self.assertIn("deadline-ops-v10",(root/"sw.js").read_text())
+  self.assertIn("deadline-ops-v11",(root/"sw.js").read_text())
+
+class SeparateSidebarPages(unittest.TestCase):
+ def test_every_sidebar_menu_is_its_own_page(self):
+  pages=["dashboard","deadlines","focus","projects","audit","ai","calendar","reminders","parser","track-tools","templates","timeline","table"]
+  for page in pages:
+   self.assertIn(f'href="#/{page}" data-page="{page}"',HTML)
+   self.assertIn(f'class="app-page" data-page="{page}"',HTML)
+  self.assertEqual(HTML.count('class="app-page"'),len(pages))
+  self.assertIn('.app-page[hidden]{display:none!important}',HTML)
+ def test_router_shows_one_page_and_moves_shared_panels(self):
+  for x in ["const PAGES={","function routeFromHash()","function moveSharedPanels(page)","function showPage(page)","function navigate(page)",
+            "el.hidden=el.dataset.page!==page","aria-current","document.body.dataset.page=page",
+            "data-slot=\"deadlines\"","data-slot=\"project-form\""]:
+   self.assertIn(x,HTML)
+ def test_legacy_hashes_and_actions_route_to_pages(self):
+  for x in ["'#focusPanel':'focus'","'#auditPanel':'audit'","'#assistant':'ai'","'#trackTools':'track-tools'",
+            "navigate('projects')","navigate('deadlines')","navigate('track-tools')","navigate('audit')"]:
+   self.assertIn(x,HTML)
+  self.assertNotIn("scrollIntoView({behavior:'smooth'});$('form').name.focus()",HTML)
 
 if __name__=="__main__":unittest.main()

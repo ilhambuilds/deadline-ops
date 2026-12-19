@@ -9,9 +9,9 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-![Deadline Ops empty dashboard](docs/deadline-ops-thin-logo-desktop.png)
+![Deadline Ops dashboard page](docs/deadline-ops-separate-pages-desktop.png)
 
-![Deadline Ops clean mobile dashboard](docs/deadline-ops-thin-logo-mobile.png)
+![Deadline Ops AI assistant page on mobile](docs/deadline-ops-separate-pages-mobile.png)
 
 ![Deadline Ops track tools](docs/deadline-ops-track-tools-desktop.png)
 
@@ -34,7 +34,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-146 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+149 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -48,7 +48,7 @@ reminder offsets, ICS VALARM + ICS import refusal, self-check and
 crash-recovery soak, Focus/Today bucketing and
 urgency sort, empty-by-default dashboard, neutral optional sample demo
 (relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
-corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), and the four track tools (precision certificate + tamper verify, sprint line-cap stats, deterministic freestyle variants, endurance readiness actions).
+corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four track tools (precision certificate + tamper verify, sprint line-cap stats, deterministic freestyle variants, endurance readiness actions), and separate sidebar page views (one menu opens only its own page, legacy hashes still route).
 
 ## What it does
 
@@ -95,8 +95,15 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), and the f
 - **Empty by default**: a fresh dashboard has zero projects and a clear
   “Add your first project” state. The optional sample demo adds four neutral
   sample projects, is idempotent, and never replaces your own projects
-- **Sidebar**: dashboard / focus / projects / track tools / add / audit / AI sections.
-  Single-user local system — no account, no password, nothing to log into
+- **Separate sidebar pages**: Dashboard, My Deadlines, Focus / Today, Projects,
+  Audit log, AI assistant, Calendar, Reminders, Parse announcement, Track
+  tools, Templates, Timeline and Table view each open as their own page view
+  (`#/dashboard`, `#/deadlines`, `#/focus`, …) — clicking a menu shows only
+  that page, never the whole stack. Shared panels (the deadlines list and
+  the project form) move into the active page, the hero heading follows the
+  page, and old anchor hashes (`#focusPanel`, `#auditPanel`, …) still route
+  to the right page. Single-user local system — no account, no password,
+  nothing to log into
 - **Track tools (all four lanes, one system)**: **Precision** issues a
   bilingual deadline proof certificate (strict parse, four-zone table,
   SHA-256 digest, downloadable JSON; verification re-parses the original
