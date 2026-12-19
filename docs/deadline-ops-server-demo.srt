@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:09,000
+Server mode: one command, python3 server.py. REST API + SQLite, zero dependencies.
+
+2
+00:00:09,000 --> 00:00:19,000
+Strict timezone refusal: a deadline without a zone is rejected, never guessed.
+
+3
+00:00:19,000 --> 00:00:29,000
+Announcement parser: paste event text, get one strict deadline in WIB, WITA, WIT and UTC.
+
+4
+00:00:29,000 --> 00:00:37,000
+Calendar: month grid grouped by zone, with busiest-day and conflict-day summary.
+
+5
+00:00:37,000 --> 00:00:45,000
+Reminder center: 14 days down to 30 minutes, escalation, snooze, ICS alarms included.
+
+6
+00:00:45,000 --> 00:00:56,000
+Track tools: Precision certificate, Sprint line cap, Freestyle prompts, Endurance readiness.
+
+7
+00:00:56,000 --> 00:01:06,000
+Audit log: every change hash-chained and re-verified. Self-check OK, chain valid.
+
+8
+00:01:06,000 --> 00:01:17,000
+Evidence: 208 tests pass. Crash soak: 369 creates survived 3 SIGKILL restarts, chain valid.
+
+9
+00:01:17,000 --> 00:01:25,000
+Try the live demo, then run the full server yourself. Links in the description.
