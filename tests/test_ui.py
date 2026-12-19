@@ -43,7 +43,7 @@ class UiPolish(unittest.TestCase):
  def test_mockup_typography_inter_no_mono_ui(self):
   for x in ["Mockup typography",".hero h1{font-weight:700",".sidebar a{font-weight:500",".badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}",".count{font-family:var(--font);font-weight:700","-webkit-font-smoothing:antialiased"]:
    self.assertIn(x,HTML)
-  self.assertIn("deadline-ops-v13",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
+  self.assertIn("deadline-ops-v14",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
 
  def test_mockup_background_and_font_scale(self):
   for x in ["Mockup background and font","background:radial-gradient(720px 340px at 31% 7%","rgba(145,6,28,.72)","linear-gradient(180deg,#00030f","body{font-size:14px",".hero h1{font-size:clamp(38px,3.4vw,46px);font-weight:680",".sidebar a{display:flex;width:100%;font-size:14px;font-weight:450"]:
@@ -53,8 +53,10 @@ class CleanDashboardUi(unittest.TestCase):
  def test_mockup_layout_without_copied_brand(self):
   for x in ["New Deadline","My Deadlines","Deadlines","Total Deadlines","Due Soon","Overdue","Completed","Quick Actions","Nothing upcoming","Pro tip","data-tab=\"upcoming\"","function setTab","function syncSearch","emptyArt","topsearch"]:
    self.assertIn(x,HTML)
-  for bad in ["Duewise","Free Plan","Upgrade to Pro","Alex Morgan"]:
+  for bad in ["Duewise","Free Plan","Upgrade to Pro","Alex Morgan","Assign to team","Delegate tasks"]:
    self.assertNotIn(bad,HTML)
+  self.assertIn("onclick=\"navigate('parser')\"><span class=\"qa-ic qa-purple\">",HTML)
+  self.assertIn("<b>Parse announcement</b><small>Extract a strict deadline</small>",HTML)
 
  def test_minimal_icon_thin_wordmark(self):
   root=pathlib.Path(__file__).parent.parent
@@ -79,7 +81,7 @@ class CleanDashboardUi(unittest.TestCase):
   for x in ["Thin wordmark",".sidebar .brand{font-weight:300",".brandtext{font-weight:300}","body,button,input,select,textarea{font-weight:350}","Deadline Ops minimal icon logo","Transparent logo + gradient thin wordmark","background-clip:text","linear-gradient(92deg,#7dd3fc"]:
    self.assertIn(x,HTML)
   self.assertIn("<small>ALWAYS ON TIME</small>",HTML);self.assertNotIn("DEADLINE "+"OS",HTML)
-  self.assertIn("deadline-ops-v13",(root/"sw.js").read_text())
+  self.assertIn("deadline-ops-v14",(root/"sw.js").read_text())
 
 class SeparateSidebarPages(unittest.TestCase):
  def test_every_sidebar_menu_is_its_own_page(self):

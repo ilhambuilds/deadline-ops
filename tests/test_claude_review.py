@@ -198,7 +198,7 @@ class JsMirrorGuards(unittest.TestCase):
         self.assertIn("refusing to guess midnight", self.HTML)
 
     def test_service_worker_cache_bumped(self):
-        self.assertIn("deadline-ops-v13", (ROOT / "sw.js").read_text())
+        self.assertIn("deadline-ops-v14", (ROOT / "sw.js").read_text())
 
 
 class ApiRegressions(unittest.TestCase):
