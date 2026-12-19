@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deadline Ops — Hackathon & Bounty Command Center</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#eef2ff}
+header{padding:28px;background:linear-gradient(120deg,#312e81,#0ea5e9);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:34px}.sub{opacity:.9}.wrap{max-width:1180px;margin:auto;padding:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.card,.panel{background:#151b33;border:1px solid #2b3560;border-radius:16px;padding:16px}
+.big{font-size:30px;font-weight:800}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+input,select,textarea,button{padding:10px;border-radius:10px;border:1px solid #394478;background:#0f1530;color:#fff}
+button{background:#4f46e5;cursor:pointer;font-weight:700}button.alt{background:#1e293b}button.danger{background:#991b1b}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#26305c;font-size:12px;margin:2px}
+.critical{color:#fca5a5}.soon{color:#fcd34d}.ok{color:#86efac}.overdue{color:#f87171}
+.count{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.zones{font-size:13px;opacity:.9;line-height:1.6}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}textarea{grid-column:1/-1;min-height:70px}
+a{color:#93c5fd}small{opacity:.8}.row{display:flex;justify-content:space-between;gap:8px;align-items:start}
+</style></head><body>
+<header><div><h1>⏰ Deadline Ops</h1><div class="sub">Hackathon, bounty & game-jam command center — WIB · WITA · WIT · UTC, no guessing.</div></div>
+<div><button onclick="seed()">Load seed demo</button> <button class="alt" onclick="exportJSON()">Export JSON</button> <button class="alt" onclick="exportCSV()">Export CSV</button></div></header>
+<div class="wrap">
+<section class="cards" id="stats"></section>
+<div class="toolbar"><input id="q" placeholder="Search projects, tags, notes…" oninput="render()">
+<select id="fstatus" onchange="render()"><option value="">All status</option></select>
+<select id="fkind" onchange="render()"><option value="">All kinds</option></select>
+<select id="furg" onchange="render()"><option value="">All urgency</option><option>overdue</option><option>critical</option><option>soon</option><option>ok</option></select>
+<label class="badge">Import JSON/CSV <input type="file" id="imp" accept=".json,.csv" style="display:none"></label></div>
+<section class="panel"><h2>Add / edit project</h2><form id="form">
+<input name="name" required placeholder="Name"><select name="kind"><option>hackathon</option><option>bounty</option><option>airdrop</option><option>game-jam</option><option>grant</option><option>other</option></select>
+<select name="status"><option>idea</option><option>registered</option><option>building</option><option>submitted</option><option>judging</option><option>won</option><option>lost</option><option>archived</option></select>
+<select name="priority"><option>low</option><option selected>normal</option><option>high</option><option>critical</option></select>
+<input name="deadline" required placeholder="2026-12-22 01:00 WIB"><input name="url" placeholder="URL"><input name="prize" placeholder="Prize"><input name="tags" placeholder="tags, comma">
+<textarea name="notes" placeholder="Notes — next action, blocker, proof"></textarea><button>Save project</button><button type="button" class="alt" onclick="resetForm()">Clear</button></form>
+<small>Deadline must include a timezone. Ambiguous deadlines are refused, never guessed.</small></section>
+<h2>Projects</h2><section class="grid" id="grid"></section>
+<section class="panel" style="margin-top:18px"><h2>Audit log <small id="chain"></small></h2><div id="audit"></div></section>
+</div>
+<script>
+const Z={UTC:0,WIB:7,WITA:8,WIT:9};let projects=[],editing=null,api=false,auditLog=[];
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseDeadline(s){let m=s.trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
+ if(m){d=new Date(m[1].replace(' ','T')+'Z');if(isNaN(d))throw Error('bad deadline');return new Date(d-Z[m[2].toUpperCase()]*36e5)}
+ d=new Date(s);if(isNaN(d)||!/(Z|[+-]\d\d:?\d\d)$/.test(s.trim()))throw Error('deadline must include timezone');return d}
+function zones(d){return Object.entries(Z).map(([z,o])=>{let x=new Date(d.getTime()+o*36e5);return x.toISOString().slice(0,16).replace('T',' ')+' '+z}).join('<br>')}
+function cd(d){let s=Math.floor((d-Date.now())/1000),a=Math.abs(s),dd=Math.floor(a/86400),h=Math.floor(a%86400/3600),mi=Math.floor(a%3600/60),ss=a%60;
+ return{label:(s<0?'-':'')+dd+'d '+[h,mi,ss].map(x=>String(x).padStart(2,'0')).join(':'),urg:s<0?'overdue':s<86400?'critical':s<259200?'soon':'ok'}}
+const SEED=[["Code Olympics Winter 2026","hackathon","building","critical","2026-12-22 01:00 WIB","$300 lane gold","precision,endurance"],
+["HYPE CALL Cloud9 x JetBrains","hackathon","submitted","high","2027-01-13 02:00 WIB","$6000 best","booth,game"],
+["Codegeist Context Brief","hackathon","building","high","2026-12-23 03:00 WIB","","jira"],
+["Sentry Agent Tracing","hackathon","building","normal","2026-12-28 15:59 WIB","$1000","agent"],
+["RUN Winter Jam","game-jam","idea","normal","2027-01-12 03:00 WIB","$20000 pool","snow"]]
+ .map((a,i)=>({id:'seed'+i,name:a[0],kind:a[1],status:a[2],priority:a[3],deadline_utc:parseDeadline(a[4]).toISOString(),prize:a[5],tags:a[6].split(','),url:'',notes:''}));
+async function load(){try{let r=await fetch('/api/projects');if(!r.ok)throw 0;let j=await r.json();projects=j.projects;api=true;
+ let a=await(await fetch('/api/audit')).json();auditLog=a.audit;$('chain').textContent=a.chain_valid?'· hash chain valid ✓':'· CHAIN BROKEN';
+ }catch(e){api=false;projects=JSON.parse(localStorage.getItem('deadlineOps')||'null')||SEED;auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]')}
+ render()}
+function persist(action,name){if(api)return load();localStorage.setItem('deadlineOps',JSON.stringify(projects));
+ auditLog.unshift({ts:new Date().toISOString(),action,detail:JSON.stringify({name})});localStorage.setItem('deadlineAudit',JSON.stringify(auditLog));render()}
+function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('fkind').value,fu=$('furg').value;
+ let list=projects.map(p=>({...p,_d:new Date(p.deadline_utc),_c:cd(new Date(p.deadline_utc))}))
+  .filter(p=>(!fs||p.status==fs)&&(!fk||p.kind==fk)&&(!fu||p._c.urg==fu)&&(!q||JSON.stringify(p).toLowerCase().includes(q)))
+  .sort((a,b)=>a._d-b._d);
+ $('stats').innerHTML=[['Projects',projects.length],['Critical <24h',projects.filter(p=>cd(new Date(p.deadline_utc)).urg=='critical').length],
+ ['Submitted',projects.filter(p=>p.status=='submitted').length],['Next deadline',list[0]?esc(list[0].name):'—'],
+ ['Mode',api?'API + SQLite':'Static demo']].map(x=>`<div class="card"><div class="big">${x[1]}</div>${x[0]}</div>`).join('');
+ $('grid').innerHTML=list.map(p=>`<article class="card"><div class="row"><h3>${esc(p.name)}</h3><span class="badge">${esc(p.priority)}</span></div>
+ <span class="badge">${esc(p.kind)}</span><span class="badge">${esc(p.status)}</span>${(p.tags||[]).map(t=>`<span class="badge">#${esc(t)}</span>`).join('')}
+ <div class="count ${p._c.urg}">${p._c.label}</div><div class="zones">${zones(p._d)}</div>
+ <p>${esc(p.prize)} ${p.url?`· <a href="${esc(p.url)}" target="_blank" rel="noopener">open</a>`:''}</p><p>${esc(p.notes)}</p>
+ <button class="alt" onclick="editP('${p.id}')">Edit</button> <button class="danger" onclick="delP('${p.id}')">Delete</button></article>`).join('')||'<p>No projects match.</p>';
+ $('audit').innerHTML=auditLog.slice(0,20).map(a=>`<div><small>${esc(a.ts)}</small> <b>${esc(a.action)}</b> ${esc(typeof a.detail=='string'?a.detail:JSON.stringify(a.detail))}</div>`).join('')||'<small>No audit entries yet.</small>'}
+for(let s of['idea','registered','building','submitted','judging','won','lost','archived'])$('fstatus').innerHTML+=`<option>${s}</option>`;
+for(let s of['hackathon','bounty','airdrop','game-jam','grant','other'])$('fkind').innerHTML+=`<option>${s}</option>`;
+$('form').onsubmit=async e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));try{
+ if(api){let r=await fetch(editing?'/api/projects/'+editing:'/api/projects',{method:editing?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)});
+  if(!r.ok)throw Error((await r.json()).error);await load()}
+ else{let p={...f,id:editing||Date.now()+'',deadline_utc:parseDeadline(f.deadline).toISOString(),tags:f.tags.split(',').map(x=>x.trim()).filter(Boolean)};
+  projects=editing?projects.map(x=>x.id==editing?p:x):[...projects,p];persist(editing?'update':'create',p.name)}
+ resetForm()}catch(err){alert(err.message)}};
+function resetForm(){editing=null;$('form').reset()}
+function editP(id){let p=projects.find(x=>x.id==id);editing=id;let f=$('form');for(let k of['name','kind','status','priority','url','prize','notes'])f[k].value=p[k]||'';
+ f.tags.value=(p.tags||[]).join(',');f.deadline.value=new Date(new Date(p.deadline_utc).getTime()+7*36e5).toISOString().slice(0,16).replace('T',' ')+' WIB';scrollTo({top:0,behavior:'smooth'})}
+async function delP(id){if(!confirm('Delete project?'))return;if(api){await fetch('/api/projects/'+id,{method:'DELETE'});load()}
+ else{projects=projects.filter(p=>p.id!=id);persist('delete',id)}}
+async function seed(){if(api){await fetch('/api/seed',{method:'POST'});load()}else{projects=SEED;persist('seed','demo')}}
+function download(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function exportJSON(){download('deadlines.json',JSON.stringify({projects},null,2),'application/json')}
+function exportCSV(){download('deadlines.csv','name,kind,status,priority,deadline,url,prize,tags,notes\n'+projects.map(p=>[p.name,p.kind,p.status,p.priority,p.deadline_utc,p.url||'',p.prize||'',(p.tags||[]).join(','),p.notes||''].map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\n'),'text/csv')}
+$('imp').onchange=async e=>{let file=e.target.files[0],text=await file.text();
+ if(api){let body=file.name.endsWith('.csv')?{csv:text}:JSON.parse(text);let r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)alert((await r.json()).error);load();return}
+ try{let j=JSON.parse(text);projects=(j.projects||j).map((p,i)=>({...p,id:p.id||'imp'+i,deadline_utc:p.deadline_utc||parseDeadline(p.deadline).toISOString()}));persist('import',file.name)}
+ catch(err){alert('Static demo imports JSON; run server.py for CSV import')}};
+load();setInterval(render,1000);
+</script></body></html>
