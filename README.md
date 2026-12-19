@@ -32,7 +32,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-103 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+104 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -114,7 +114,7 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              mirrored in JS (sample demo, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 103 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 104 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
