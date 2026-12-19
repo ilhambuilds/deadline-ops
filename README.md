@@ -34,7 +34,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-179 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+208 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -42,8 +42,11 @@ CSV formula-injection escaping, health score, 48-hour conflict detector,
 ICS export escaping, PWA root-scope service worker, UI guards
 (self-hosted Inter variable font, no Google Fonts request, mobile blur off,
 focus/empty/skeleton states, professional inline SVG icons with no emoji icons),
-command-palette search, the three templates, announcement parsing (EN/ID,
-weekday-verified, ambiguous/no-zone refusal), calendar month grouping,
+command-palette search, the three templates, announcement parsing (EN/ID
+including malam dayparts, weekday-verified, ambiguous/no-zone/date-only
+refusal), submitted/judging never counted overdue or in conflicts,
+export-to-import round-trip with duplicate skipping, field-scoped search,
+ICS/CSV escape round-trips, capped stats conflicts, calendar month grouping,
 reminder offsets (14d-30m, escalation, snooze, unknown-offset refusal), calendar week view + month summary/conflict days, assistant plan/calendar/audit/parser intents (EN/ID), audit tamper detail + filter/export, precision refusal repair, parser IANA/UTC+7/end-of-day/business-days + name/url/prize extraction, ICS VALARM + ICS import refusal, self-check and
 crash-recovery soak, Focus/Today bucketing and
 urgency sort, empty-by-default dashboard, neutral optional sample demo
@@ -75,27 +78,36 @@ shape: 362 created, 362 present after restart, 8 interrupted-request errors,
 audit chain valid, integrity `ok`. Throughput is about 6 creates/second
 under this load — the honest trade-off of a single-user system where every
 write also appends to the hash-chained audit log; correctness under crash
-is the claim, not raw write speed. A GitHub Actions workflow (full test
-suite + self-check + quick 2-cycle soak on Python 3.9–3.13) is prepared in
-`docs/test-workflow.yml` (copy it to `.github/workflows/test.yml`); it still needs to be added through the GitHub
-web UI because the API tokens available here lack workflow permission
-(GitHub returns 403 for workflow files), so CI is not claimed as running yet.
+is the claim, not raw write speed. Honest scope of the soak: it kills the
+server *process* (SIGKILL) mid-write, it does not simulate OS crash or
+power loss. With WAL + `synchronous=NORMAL`, committed transactions
+survive a process crash; an OS crash or power loss could still lose the
+most recent commits, so the claim is process-crash recovery, not
+power-loss durability. The soak's `ok` verdict also requires every
+client-counted create to be present after the final restart
+(`projects_after_restart >= created`). A GitHub Actions workflow
+(`.github/workflows/test.yml`) runs the full test suite + self-check +
+quick 2-cycle soak on Python 3.9–3.13 on every push and pull request;
+the suite needs no third-party packages (the icon alpha check is
+stdlib-only), so a bare runner is enough.
 
 ## What it does
 
 - **CRUD** projects: name, kind, status, priority, deadline, URL, prize, tags, notes
-- **Countdown** live per second with urgency (overdue / critical <24h / soon <3d / ok)
+- **Countdown** live per second with urgency (overdue / critical <24h / soon <3d / ok; submitted/judging past the deadline read `done`, never overdue — the work is already in)
 - **Four-zone table** on every card: WIB, WITA, WIT, UTC — deadline must carry a
   timezone; ambiguous input is refused, never guessed
 - **Command palette** (`Ctrl`/`Cmd`+`K`): search every action and every
   project, arrow-key navigate, Enter to run — templates, views, exports,
   focus, notifications, or jump straight into editing a project
-- **Focus / Today strip**: overdue + due <24h/<48h open projects, sorted by
+- **Focus / Today strip**: overdue + due <24h/<48h actionable projects
+  (idea/registered/building only; submitted/judging await results and are
+  excluded from Focus, conflicts, reminders and overdue counts), sorted by
   urgency (then priority, then lowest health), health bar and one-click Edit
 - **Templates**: Hackathon 72h, Bounty and Game Jam create a pre-filled entry
   with a deadline counted from now (72h / 7d / 48h), checklist notes and tags,
   then open it for editing
-- **Filter & search** by text, status, kind, tag, urgency
+- **Filter & search** by text (name/kind/status/priority/prize/notes/owner/url/tags only, so `wib` does not match everything), status, kind, tag, urgency
 - **Three views**: Cards, Table and Timeline of the same filtered projects
 - **Health score** 0-100 per project, computed from time pressure, status
   and completeness (missing URL/notes/tags); average health in stats + AI
@@ -116,7 +128,11 @@ web UI because the API tokens available here lack workflow permission
   7d/48h/24h/1h offsets as VALARM alarms inside exported ICS (`/api/reminders`;
   unknown offsets are refused, never silently ignored)
 - **Import / export** JSON, CSV and **ICS calendar** (1 MB / 1000-row caps);
-  ICS import refuses events whose DTSTART has no known timezone
+  exported JSON re-imports as-is (`deadline_utc` accepted with the same
+  strict validation), re-importing the same file skips duplicates and
+  reports `skipped_duplicates` instead of doubling rows, CSV formula-escape
+  and ICS text escapes round-trip, and ICS import refuses events whose
+  DTSTART has no known timezone or whose URL contains whitespace
 - **Browser notifications** (opt-in): critical deadlines under 24h, once per
   project per day, only after the user grants permission
 - **Self-check + soak**: `python3 server.py --selfcheck` verifies SQLite
@@ -127,10 +143,11 @@ web UI because the API tokens available here lack workflow permission
   (`--cycles N` repeats the kill/restart cycle; see measured evidence above)
 - **PWA**: root-scope service worker + manifest, offline shell when served
   from `/` (API responses are never cached)
-- **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole
+- **Audit log** (server mode) with SHA-256 hash chain; `/api/audit` re-verifies the whole
   chain and names the exact broken entry + reason if tampered, filters by
   action/text, counts by action, and exports the anchor as JSON
-  (`/api/audit/export.json`)
+  (`/api/audit/export.json`). Static mode keeps a plain local audit list
+  on the device — no hash chain there, and the UI says so
 - **Stats API**: totals by status/kind/urgency, next deadline
 - **Empty by default**: a fresh dashboard has zero projects and a clear
   “Add your first project” state. The optional sample demo adds four neutral
@@ -205,9 +222,9 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              announcement parser, calendar,
                                              reminders, track tools, assistant)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 179 unittest cases over core logic, the HTTP API and UI guards
-docs/test-workflow.yml : prepared CI workflow (tests + self-check + quick soak,
-                             Python 3.9–3.13; add via GitHub web UI, see evidence note)
+tests/ : 208 unittest cases over core logic, the HTTP API and UI guards
+.github/workflows/test.yml : CI on push/PR (tests + self-check + quick soak,
+                             Python 3.9–3.13, stdlib only, no Pillow needed)
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
@@ -220,8 +237,9 @@ Endurance is shipping a complete system inside a fixed window and keeping it
 alive under deadline pressure. Deadline Ops starts empty for the user's own
 deadlines, refuses ambiguous timezone input instead of guessing, surfaces the
 next 48 hours before they become a crunch (Focus strip + conflict detector),
-and every change lands in a hash-chained audit log that re-verifies itself.
-Complete means the whole loop works: create → countdown → focus → export
+and in server mode every change lands in a hash-chained audit log that
+re-verifies itself (static mode keeps a plain local list). Complete means
+the whole loop works: create → countdown → focus → export
 (JSON/CSV/ICS) → audit, in server mode and as a static PWA.
 
 ## Innovations
@@ -251,8 +269,11 @@ Complete means the whole loop works: create → countdown → focus → export
 - Writes require `Content-Type: application/json` and a local Host with a
   same-origin Origin/Referer when present (CSRF / DNS-rebinding guard);
   client input errors are 400, unexpected failures are a generic 500.
-- Audit hash is tamper-evidence, not a signature.
+- Audit hash is tamper-evidence, not a signature, and the hash chain exists
+  in server mode (SQLite) only; the static demo's audit list is plain.
 - Static demo mode stores data in the browser; server mode is authoritative.
+- The soak proves process-crash (SIGKILL) recovery under WAL +
+  `synchronous=NORMAL`, not OS-crash/power-loss durability.
 - A fresh static or server dashboard starts with zero projects. The optional
   sample demo is neutral sample data only; loading it merges/upserts those
   samples and does not replace projects the user added.
@@ -266,9 +287,18 @@ deadline year poisoning the stored list, and missing CSRF guards); both are
 fixed here with regression tests, and the fake demo login Claude flagged as
 filler was removed rather than defended. A later Claude pass cloned the repo,
 re-ran the test suite and the soak itself, and suggested CI, a license and a
-longer multi-cycle soak with the numbers in the README; the license and
-the measured multi-cycle soak are done above, and the CI workflow file is
-prepared but not yet enabled (workflow-permission limit, noted above). The Cards/Table/Timeline views, health score, conflict
+longer multi-cycle soak with the numbers in the README; the license, the
+measured multi-cycle soak and the CI workflow
+(`.github/workflows/test.yml`, Python 3.9–3.13) are all in the repo. A
+further deep Claude review then reproduced a batch of edge bugs —
+submitted/judging projects counted overdue forever, exported JSON that
+would not re-import, Indonesian `malam` hours parsed 12 hours off, the
+word "Local" rejected as a timezone, ICS/CSV escape round-trip drift,
+duplicate-doubling imports, over-matching search, cryptic type errors, a
+Pillow-dependent test that would fail CI, and uncapped stats conflicts —
+each fixed here with a regression test in `tests/test_claude_review.py`
+(the review's lost-update and URL-injection items were already closed by
+the previous pass and are now pinned by concurrency/round-trip tests). The Cards/Table/Timeline views, health score, conflict
 detector, ICS export, browser notifications and PWA ideas were suggested by
 Grok in a parallel draft Ilham requested; they were re-implemented here on the
 stdlib codebase with their own tests rather than copied, because that draft
