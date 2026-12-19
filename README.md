@@ -34,7 +34,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-149 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+170 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -44,7 +44,7 @@ ICS export escaping, PWA root-scope service worker, UI guards
 focus/empty/skeleton states, professional inline SVG icons with no emoji icons),
 command-palette search, the three templates, announcement parsing (EN/ID,
 weekday-verified, ambiguous/no-zone refusal), calendar month grouping,
-reminder offsets, ICS VALARM + ICS import refusal, self-check and
+reminder offsets (14d-30m, escalation, snooze, unknown-offset refusal), calendar week view + month summary/conflict days, assistant plan/calendar/audit/parser intents (EN/ID), audit tamper detail + filter/export, precision refusal repair, parser IANA/UTC+7/end-of-day/business-days + name/url/prize extraction, ICS VALARM + ICS import refusal, self-check and
 crash-recovery soak, Focus/Today bucketing and
 urgency sort, empty-by-default dashboard, neutral optional sample demo
 (relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
@@ -71,14 +71,19 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four 
 - **Conflict detector**: warns when open deadlines land within 48 hours and
   names which one to focus first (earlier deadline; lower health breaks ties)
 - **Announcement parser**: paste event text (English/Indonesian) and get one
-  strict deadline with a four-zone table and trace, or an honest refusal for
-  no timezone, ambiguous slash dates, wrong weekdays or multiple deadlines;
-  one click fills the add form. `POST /api/parse-announcement`
-- **Calendar view**: month grid grouped by WIB day (API: `/api/calendar`),
-  prev/next month, click a chip to edit
-- **Reminder center**: 7d / 48h / 24h / 1h offsets you can toggle, due and
-  upcoming list, dismiss, opt-in browser alerts, and the same offsets as
-  VALARM alarms inside every exported ICS (`/api/reminders`)
+  strict deadline with a four-zone table, trace, suggested name/kind/URL/prize,
+  language and warnings — Asia/Jakarta, UTC+7, explicit end-of-day and
+  business-day phrases understood — or an honest refusal with a repair hint
+  for no timezone, ambiguous slash dates, wrong weekdays or multiple
+  deadlines; one click fills the add form. `POST /api/parse-announcement`
+- **Calendar view**: month grid in a selectable zone (WIB/WITA/WIT/UTC) with
+  busiest-day and conflict-day summary, plus a week view API
+  (`/api/calendar?view=week`), prev/next month, click a chip to edit
+- **Reminder center**: 14d / 7d / 3d / 48h / 24h / 12h / 1h / 30m offsets you
+  can toggle, escalation level + concrete action per reminder, due and
+  upcoming list, snooze 1h, dismiss, opt-in browser alerts, and the core
+  7d/48h/24h/1h offsets as VALARM alarms inside exported ICS (`/api/reminders`;
+  unknown offsets are refused, never silently ignored)
 - **Import / export** JSON, CSV and **ICS calendar** (1 MB / 1000-row caps);
   ICS import refuses events whose DTSTART has no known timezone
 - **Browser notifications** (opt-in): critical deadlines under 24h, once per
@@ -90,7 +95,10 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four 
   audit chain and zero corrupt rows, printing measured JSON
 - **PWA**: root-scope service worker + manifest, offline shell when served
   from `/` (API responses are never cached)
-- **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole chain
+- **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole
+  chain and names the exact broken entry + reason if tampered, filters by
+  action/text, counts by action, and exports the anchor as JSON
+  (`/api/audit/export.json`)
 - **Stats API**: totals by status/kind/urgency, next deadline
 - **Empty by default**: a fresh dashboard has zero projects and a clear
   “Add your first project” state. The optional sample demo adds four neutral
@@ -109,16 +117,21 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four 
   SHA-256 digest, downloadable JSON; verification re-parses the original
   text and names any tampered field — tamper-evidence, not a signature);
   **Sprint** counts every physical line against the 300-line cap with
-  code/comment/blank split, budget percentage, longest line and cut needed;
+  code/comment/blank split, budget percentage, longest line, cut needed,
+  language guess, duplicate/TODO/dense-line analysis and suggestions;
   **Freestyle** makes deterministic seeded idea prompts (mechanic + twist +
-  constraint, up to 5 variants) that turn into a tracked deadline in one
-  click; **Endurance** scores system readiness from live data with checks,
-  weakest project, next deadline and concrete next actions. Same rules in
+  constraint, up to 5 scored variants with a build plan) that turn into a
+  tracked deadline in one click; **Endurance** scores weighted system
+  readiness from live data with checks, risks, next-7-days, weakest
+  project, next deadline and concrete next actions. Precision also issues
+  a refusal certificate with EN/ID repair hints (`/api/tools/precision/refusal`). Same rules in
   server mode (`/api/tools/*`) and static mode (JS mirror), reachable from
   the sidebar and the Ctrl/Cmd+K palette
-- **AI assistant (local, rule-based)**: answers next-deadline, critical,
-  overdue, submitted and summary questions from your own project data on
-  this device — no API key, nothing sent anywhere, and honestly not an LLM
+- **AI assistant (local, rule-based)**: plan-today / rencana hari ini,
+  next, critical, overdue, conflicts, health, calendar week, reminders,
+  audit, parser, track tools, export and summary intents (EN/ID) with
+  evidence + next actions, from your own project data on this device
+  (`/api/assistant?q=`) — no API key, nothing sent anywhere, not an LLM
 - **Clean dashboard UI**: flush sidebar with a red New Deadline action,
   top search bar (Ctrl/Cmd+K), four stat tiles (total / due soon / overdue /
   completed), All-Upcoming-Overdue-Completed tabs, an Upcoming + Quick
@@ -138,9 +151,10 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four 
 `PUT /api/projects/:id` · `DELETE /api/projects/:id` · `POST /api/seed` ·
 `POST /api/import` · `GET /api/export.json|csv|ics` · `GET /api/stats` · `GET /api/focus` · `GET /api/templates` ·
 `POST /api/templates/:key` · `GET /api/palette?q=` · `POST /api/parse-announcement` ·
-`GET /api/calendar?year=&month=&zone=` · `GET /api/reminders` · `GET /api/selfcheck` ·
-`GET /api/audit` · `GET /api/health` · `POST /api/tools/precision` ·
-`POST /api/tools/precision/verify` · `POST /api/tools/sprint` ·
+`GET /api/calendar?year=&month=&zone=` · `GET /api/calendar?view=week&zone=` ·
+`GET /api/reminders?offsets=` · `GET /api/assistant?q=` · `GET /api/selfcheck` ·
+`GET /api/audit?action=&q=` · `GET /api/audit/export.json` · `GET /api/health` · `POST /api/tools/precision` ·
+`POST /api/tools/precision/verify` · `POST /api/tools/precision/refusal` · `POST /api/tools/sprint` ·
 `GET /api/tools/freestyle?seed=&count=` · `GET /api/tools/endurance`
 
 ## Architecture
@@ -157,7 +171,7 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              mirrored in JS (sample demo, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 127 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 170 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and

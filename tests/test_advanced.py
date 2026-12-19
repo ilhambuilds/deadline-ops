@@ -98,9 +98,9 @@ class AdvancedUi(unittest.TestCase):
         for x in ("parserPanel","reminderPanel","systemPanel","calendarView","annText",
                   "parseAnnouncementJS","renderCalendar","renderReminders","runSelfcheck"):
             self.assertIn(x,self.html)
-    def test_js_ics_alarms_and_sw_v11(self):
+    def test_js_ics_alarms_and_sw_v12(self):
         self.assertIn("BEGIN:VALARM",self.html)
-        self.assertIn("deadline-ops-v11",(ROOT/"sw.js").read_text())
+        self.assertIn("deadline-ops-v12",(ROOT/"sw.js").read_text())
 if __name__=="__main__": unittest.main()
 
 class IcsImport(unittest.TestCase):

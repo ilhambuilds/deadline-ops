@@ -9,7 +9,8 @@ from app_core import (validate_project, filter_projects, to_csv, from_csv, audit
                       focus_strip, palette_search, partition_stored, parse_announcement,
                       calendar_month, reminders, from_ics, precision_certificate,
                       sprint_line_count, freestyle_prompt, endurance_readiness,
-                      verify_certificate_detail)
+                      verify_certificate_detail, calendar_week, assistant_answer,
+                      audit_report, precision_refusal, parse_deadline)
 
 DB = os.environ.get("DEADLINE_OPS_DB", "deadline_ops.db")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -85,6 +86,7 @@ class H(BaseHTTPRequestHandler):
         b = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
@@ -162,14 +164,6 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(b)
                 return
             projects, corrupt = load_projects(c)
-            if u.path == "/api/parse-announcement":
-                if not isinstance(data, dict):
-                    raise ValueError("body must be object")
-                ref = None
-                if data.get("reference"):
-                    from app_core import parse_deadline
-                    ref = parse_deadline(str(data["reference"]))
-                return self.send_json(parse_announcement(str(data.get("text", "")), reference=ref))
             if u.path == "/api/projects":
                 items = filter_projects(projects, q.get("q", ""), q.get("status", ""),
                                         q.get("kind", ""), q.get("tag", ""), q.get("urgency", ""))
@@ -187,22 +181,18 @@ class H(BaseHTTPRequestHandler):
                     "conflicts": conflicts(projects), "focus": focus_strip(projects),
                     "avg_health": round(sum(i["health"] for i in items) / len(items)) if items else None,
                     "next": min(items, key=lambda i: i["deadline_utc"], default=None)})
-            if u.path == "/api/audit":
-                rows = [dict(r) for r in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 200")]
+            if u.path in ("/api/audit", "/api/audit/export.json"):
                 allrows = [dict(r) for r in c.execute("SELECT * FROM audit ORDER BY id")]
-                prev, ok = "GENESIS", True
-                for r in allrows:
-                    try:
-                        e = {"ts": r["ts"], "action": r["action"], "project_id": r["project_id"],
-                             "detail": json.loads(r["detail"])}
-                    except Exception:
-                        ok = False
-                        break
-                    if r["prev"] != prev or audit_hash(prev, e) != r["hash"]:
-                        ok = False
-                        break
-                    prev = r["hash"]
-                return self.send_json({"audit": rows, "chain_valid": ok, "anchor": {"entries": len(allrows), "head": prev if allrows else "GENESIS"}})
+                report = audit_report(allrows, q.get("action", ""), q.get("q", ""))
+                if u.path.endswith("export.json"):
+                    b = json.dumps(report, indent=2).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Disposition", "attachment; filename=deadline-ops-audit.json")
+                    self.send_header("Content-Length", str(len(b)))
+                    self.end_headers(); self.wfile.write(b); return
+                return self.send_json(report)
             if u.path == "/api/export.json":
                 return self.send_json({"projects": projects, "corrupt_skipped": corrupt})
             if u.path in ("/api/export.csv", "/api/export.ics"):
@@ -231,9 +221,14 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(palette_search(projects, q.get("q", "")))
             if u.path == "/api/calendar":
                 now = datetime.now(timezone.utc)
+                if q.get("view") == "week":
+                    anchor = parse_deadline(q["date"]) if q.get("date") else now
+                    return self.send_json(calendar_week(projects, anchor, q.get("zone", "WIB")))
                 return self.send_json(calendar_month(
                     projects, int(q.get("year", now.year)), int(q.get("month", now.month)),
                     q.get("zone", "WIB")))
+            if u.path == "/api/assistant":
+                return self.send_json(assistant_answer(projects, q.get("q", "")))
             if u.path == "/api/reminders":
                 offs = [x for x in q.get("offsets", "").split(",") if x] or None
                 items = reminders(projects, offsets=offs)
@@ -309,6 +304,10 @@ class H(BaseHTTPRequestHandler):
                 if not isinstance(data, dict):
                     raise ValueError("body must be object")
                 return self.send_json(precision_certificate(str(data.get("text", ""))))
+            if u.path == "/api/tools/precision/refusal":
+                if not isinstance(data, dict):
+                    raise ValueError("body must be object")
+                return self.send_json(precision_refusal(str(data.get("text", ""))))
             if u.path == "/api/tools/precision/verify":
                 if not isinstance(data, dict):
                     raise ValueError("body must be object")

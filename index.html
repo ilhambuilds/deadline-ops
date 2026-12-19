@@ -470,13 +470,13 @@ body[data-page="dashboard"] .dashgrid>.page-slot>.deadlines-panel{height:100%}
 <button type="button" onclick="enduranceTool()"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg> Check readiness</button>
 <p class="parseout trackout" id="endOut" aria-live="polite"><small>Computed from your live project data, server or static.</small></p></article>
 </div></section></section>
-<section class="app-page" data-page="reminders" aria-label="Reminders page" hidden><section class="panel" id="reminderPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-bell"></use></svg> Reminder center <small>7d · 48h · 24h · 1h · opt-in browser alerts · ICS alarms included</small></h2>
+<section class="app-page" data-page="reminders" aria-label="Reminders page" hidden><section class="panel" id="reminderPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-bell"></use></svg> Reminder center <small>14d · 7d · 3d · 48h · 24h · 12h · 1h · 30m · opt-in browser alerts · ICS alarms included</small></h2>
 <div class="offrow" id="offsetRow"></div><div id="reminderList"></div>
 <button type="button" class="alt" onclick="enableNotify()"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg> Enable browser notifications</button>
 <button type="button" class="alt" onclick="exportICS()"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg> Export ICS with alarms</button></section></section>
 <section class="app-page" data-page="audit" aria-label="Audit log page" hidden><section class="panel" id="systemPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-shield"></use></svg> System self-check <small>integrity · audit anchor · parser refusal · soak script in repo</small></h2>
 <div id="selfcheckOut"><small>Server mode runs the live check. Static mode verifies the mirrored rules on this device. Full proof: <b>python3 server.py --selfcheck</b> and <b>python3 scripts/soak.py</b>.</small></div>
-<button type="button" class="alt" onclick="runSelfcheck()" style="margin-top:10px"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Run self-check</button></section><section class="panel" id="auditPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-list"></use></svg> Audit log <small id="chain"></small></h2><div id="audit"></div></section></section>
+<button type="button" class="alt" onclick="runSelfcheck()" style="margin-top:10px"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Run self-check</button></section><section class="panel" id="auditPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-list"></use></svg> Audit log <small id="chain"></small></h2><div class="toolbar"><input id="auditQ" placeholder="Filter audit action, project, detail…" oninput="renderAudit()"><select id="auditAction" onchange="renderAudit()"><option value="">All actions</option><option>create</option><option>update</option><option>delete</option><option>import</option><option>seed</option><option>template</option></select><button type="button" class="alt" onclick="exportAudit()">Export audit JSON</button></div><div id="auditMeta"></div><div id="audit"></div></section></section>
 <section class="app-page" data-page="projects" aria-label="Projects page" hidden><div class="page-slot" data-slot="project-form"><section class="panel" id="add"><h2 id="addTitle"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus-circle"></use></svg> Add / edit project</h2><div class="tplrow" aria-label="Project templates"><span class="badge"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"></use></svg> Templates</span><button type="button" class="alt" onclick="applyTemplate('hackathon-72h')"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> Hackathon 72h</button><button type="button" class="alt" onclick="applyTemplate('bounty')"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg> Bounty</button><button type="button" class="alt" onclick="applyTemplate('game-jam')"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg> Game Jam</button><small>Creates the entry with a deadline from now, then opens it for editing.</small></div><form id="form">
 <input name="name" required placeholder="Name"><select name="kind"><option>hackathon</option><option>bounty</option><option>airdrop</option><option>game-jam</option><option>grant</option><option>other</option></select>
 <select name="status"><option>idea</option><option>registered</option><option>building</option><option>submitted</option><option>judging</option><option>won</option><option>lost</option><option>archived</option></select>
@@ -486,15 +486,15 @@ body[data-page="dashboard"] .dashgrid>.page-slot>.deadlines-panel{height:100%}
 <small>Deadline must include a timezone. Ambiguous deadlines are refused, never guessed.</small></section></div></section>
 <section class="app-page" data-page="templates" aria-label="Templates page" hidden><div class="page-slot" data-slot="project-form"></div></section>
 <section class="app-page" data-page="ai" aria-label="AI assistant page" hidden><section class="panel" id="assistant" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-cpu"></use></svg> AI assistant <small>local rule-based · no API key · not an LLM</small></h2>
-<div id="insights"></div>
-<div class="toolbar" style="margin:12px 0 0"><input id="ask" placeholder="Ask: next deadline? critical? conflict? health? summary?" style="flex:1">
+<div id="insights"></div><div class="toolbar" style="margin:10px 0 0"><button type="button" class="alt" onclick="askChip('plan today')">Plan today</button><button type="button" class="alt" onclick="askChip('rencana hari ini')">Rencana hari ini</button><button type="button" class="alt" onclick="askChip('conflicts')">Conflicts</button><button type="button" class="alt" onclick="askChip('calendar this week')">Calendar week</button><button type="button" class="alt" onclick="askChip('audit status')">Audit</button><button type="button" class="alt" onclick="askChip('summary')">Summary</button></div>
+<div class="toolbar" style="margin:12px 0 0"><input id="ask" placeholder="Ask: plan today? conflicts? calendar week? audit? rencana hari ini?" style="flex:1">
 <button type="button" onclick="askAI()"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> Ask</button></div><p id="answer" aria-live="polite"></p>
 <small>Answers are computed on this device from your project data with fixed rules. Nothing is sent anywhere.</small></section>
 </section>
 </div>
 <div id="palette" role="dialog" aria-modal="true" aria-label="Command palette"><div class="palbox"><input id="palInput" placeholder="Search actions and projects… (try: template, export, code)" autocomplete="off"><div class="pallist" id="palList" role="listbox"></div><p><small><kbd>Ctrl</kbd>+<kbd>K</kbd> open · <kbd>Up</kbd><kbd>Down</kbd> move · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</small></p></div></div>
 <script>
-const Z={UTC:0,WIB:7,WITA:8,WIT:9};let projects=[],editing=null,api=false,auditLog=[];
+const Z={UTC:0,WIB:7,WITA:8,WIT:9};let projects=[],editing=null,api=false,auditLog=[],auditMeta=null;
 const $=id=>document.getElementById(id), icon=(n,cls='icon')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"></use></svg>`, esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function parseDeadline(s){let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
  if(m){let base=m[1].replace(' ','T');d=new Date(base+'Z');
@@ -540,7 +540,7 @@ function emptyState(){if(!projects.length)return `<div class="empty empty-start"
 const STATIC_HOST=location.protocol=='file:'||/\.(pages\.dev|github\.io|netlify\.app|vercel\.app)$/.test(location.hostname);
 async function load(){if(STATIC_HOST){api=false;projects=loadStored();auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]');render();return}
  try{let r=await fetch('/api/projects');if(!r.ok)throw 0;let j=await r.json();projects=j.projects;api=true;
- let a=await(await fetch('/api/audit')).json();auditLog=a.audit;$('chain').innerHTML=a.chain_valid?'· '+icon('check-circle','icon icon-sm')+' hash chain valid':'· CHAIN BROKEN';
+ let a=await(await fetch('/api/audit')).json();auditLog=a.audit;auditMeta=a;$('chain').innerHTML=a.chain_valid?'· '+icon('check-circle','icon icon-sm')+' hash chain valid':'· CHAIN BROKEN';
  }catch(e){api=false;projects=loadStored();auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]')}
  render()}
 function persist(action,name){if(api)return load();localStorage.setItem('deadlineOps',JSON.stringify(projects));
@@ -591,7 +591,12 @@ function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('f
  renderReminders();
  maybeNotify();
  paintAI();
- $('audit').innerHTML=auditLog.slice(0,20).map(a=>`<div><small>${esc(a.ts)}</small> <b>${esc(a.action)}</b> ${esc(typeof a.detail=='string'?a.detail:JSON.stringify(a.detail))}</div>`).join('')||'<small>No audit entries yet.</small>'}
+ renderAudit()}
+function renderAudit(){let el=$('audit');if(!el)return;let q=($('auditQ')?.value||'').toLowerCase(),act=$('auditAction')?.value||'';
+ let list=auditLog.filter(a=>(!act||a.action==act)&&(!q||JSON.stringify(a).toLowerCase().includes(q)));
+ if($('auditMeta'))$('auditMeta').innerHTML=auditMeta?'<p><small>chain '+(auditMeta.chain_valid?'valid':'BROKEN '+(auditMeta.broken_at?esc(auditMeta.broken_at.reason):''))+' · '+auditMeta.entries+' entries · anchor '+esc(String(auditMeta.anchor.head).slice(0,16))+'… · actions '+esc(JSON.stringify(auditMeta.by_action))+'</small></p>':'<p><small>Static audit mirror on this device; server mode verifies the full hash chain.</small></p>';
+ el.innerHTML=list.slice(0,50).map(a=>`<div><small>${esc(a.ts)}</small> <b>${esc(a.action)}</b> ${esc(typeof a.detail=='string'?a.detail:JSON.stringify(a.detail))}</div>`).join('')||'<small>No audit entries match.</small>'}
+function exportAudit(){download('deadline-ops-audit.json',JSON.stringify(auditMeta||{audit:auditLog},null,2),'application/json')}
 for(let s of['idea','registered','building','submitted','judging','won','lost','archived'])$('fstatus').innerHTML+=`<option>${s}</option>`;
 for(let s of['hackathon','bounty','airdrop','game-jam','grant','other'])$('fkind').innerHTML+=`<option>${s}</option>`;
 $('form').onsubmit=async e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));try{
@@ -663,7 +668,11 @@ function aiInsights(){if(!projects.length)return [icon('inbox')+' <span><b>No pr
  lines.push(icon('chart')+' <span>'+projects.length+' projects · '+building+' building · '+submitted+' submitted · average health '+(projects.length?Math.round(projects.reduce((s,p)=>s+health(p),0)/projects.length):0)+'/100.</span>');
  return lines}
 function paintAI(){$('insights').innerHTML=aiInsights().map(x=>'<p>'+x+'</p>').join('')}
-function askAI(){let q=$('ask').value.toLowerCase(),now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
+function askChip(q){$('ask').value=q;askAI()}
+async function askAI(){let raw=$('ask').value;
+ if(api){try{let r=await(await fetch('/api/assistant?q='+encodeURIComponent(raw))).json();
+  $('answer').textContent=r.answer+(r.actions&&r.actions.length?' Actions: '+r.actions.join('; ')+'.':'');return}catch(e){}}
+ let q=raw.toLowerCase(),now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
  let next=sorted.find(p=>new Date(p.deadline_utc)>now),crit=sorted.filter(p=>{let h=(new Date(p.deadline_utc)-now)/36e5;return h>0&&h<24});
  let over=sorted.filter(p=>new Date(p.deadline_utc)<=now&&!['won','lost','archived'].includes(p.status));
  let a;
@@ -681,7 +690,12 @@ function askAI(){let q=$('ask').value.toLowerCase(),now=Date.now(),sorted=[...pr
   let r=enduranceJS();a='Track tools live in one panel: Precision issues a strict deadline proof certificate, Sprint counts lines against the 300 cap, Freestyle makes a deterministic idea prompt from a seed, and Endurance readiness is '+r.score+'/100 ('+r.verdict+'). Open Track tools in the sidebar.'}
  else if(/submitted|submit/.test(q))a=projects.filter(p=>p.status=='submitted').length+' submitted: '+(projects.filter(p=>p.status=='submitted').map(p=>p.name).join(', ')||'none')+'.';
  else if(/summary|ringkas|status/.test(q))a=aiInsights().join(' ').replace(/<[^>]+>/g,'');
- else a='I am a local rule-based assistant, not an LLM. Try: next deadline, critical, overdue, submitted, or summary.';
+ else if(/plan|rencana|prioritas/.test(q)){let f=focusList();a=f.length?('Plan: focus '+f.map(p=>p.name+' ('+p.bucket+', health '+health(p)+')').join('; ')+'. Submit early, never at the buzzer.'):'Plan: no open deadline under 48h. Add your first deadline or load the sample demo.'}
+ else if(/audit|hash|chain|riwayat/.test(q))a='Audit: every change is hash-chained. Open Audit log to filter, export the anchor, and see chain validity. Tamper-evidence, not a signature.';
+ else if(/parser|pengumuman|announcement/.test(q))a='Parser: paste EN/ID event text, Asia/Jakarta and UTC+7 work, explicit end-of-day works, ambiguous dates are refused with a repair hint.';
+ else if(/export|backup|ics|csv/.test(q))a='Export JSON/CSV/ICS from Quick Actions; ICS carries 7d/48h/24h/1h alarms. Import refuses ICS without a known timezone.';
+ else if(/help|bantuan|bisa apa/.test(q))a='Ask: plan today, next, critical, overdue, conflicts, health, calendar, reminders, audit, parser, track tools, summary.';
+ else a='I am a local rule-based assistant, not an LLM. Try: plan today, conflicts, health, calendar, reminders, audit, or summary.';
  $('answer').textContent=a}
 /* Separate sidebar pages: clicking a menu opens only that page view.
    Shared panels (deadlines list, project form) move into the active page. */
@@ -693,7 +707,7 @@ const PAGES={
  audit:{crumb:'Audit log',title:'Audit log',sub:'Hash-chained history and the system self-check, on their own page.'},
  ai:{crumb:'AI assistant',title:'AI assistant',sub:'Local rule-based answers from your own data. No API key, not an LLM.'},
  calendar:{crumb:'Calendar',title:'Calendar',sub:'Your deadlines on a month grid, grouped by WIB day.'},
- reminders:{crumb:'Reminders',title:'Reminders',sub:'7d, 48h, 24h and 1h reminders, with the same alarms inside exported ICS.'},
+ reminders:{crumb:'Reminders',title:'Reminders',sub:'14d to 30m reminders with escalation and snooze; core alarms ride inside exported ICS.'},
  parser:{crumb:'Parse announcement',title:'Parse announcement',sub:'Paste event text and get one strict deadline, or an honest refusal.'},
  'track-tools':{crumb:'Track tools',title:'Track tools',sub:'Precision, Sprint, Freestyle and Endurance tools in one integrated system.'},
  templates:{crumb:'Templates',title:'Templates',sub:'Start from Hackathon 72h, Bounty or Game Jam, then edit the entry.'},
@@ -837,11 +851,16 @@ $('palInput').addEventListener('input',()=>{palSel=0;paintPalette()});
 $('palette').addEventListener('click',e=>{if(e.target.id=='palette')closePalette()});
 
 /* Announcement parser + calendar + reminders + self-check (mirror app_core) */
-let calCursor=null,lastParse=null;
+let calCursor=null,lastParse=null,calZone='WIB';
 const MONTHS_JS={january:0,february:1,march:2,april:3,may:4,june:5,july:6,august:7,september:8,october:9,november:10,december:11,januari:0,februari:1,maret:2,mei:4,juni:5,juli:6,agustus:7,oktober:9,desember:11,jan:0,feb:1,mar:2,apr:3,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11,des:11,agu:7,okt:9};
 const WD_JS={monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6,sunday:0,senin:1,selasa:2,rabu:3,kamis:4,jumat:5,sabtu:6,minggu:0};
 function parseAnnouncementJS(text){
- let t=String(text||'').replace(/\s+/g,' ').trim(),low=t.toLowerCase();
+ let t=String(text||'').replace(/\s+/g,' ').trim();
+ t=t.replace(/\basia\/(jakarta|pontianak)\b/gi,'WIB').replace(/\basia\/makassar\b/gi,'WITA').replace(/\basia\/jayapura\b/gi,'WIT')
+    .replace(/\b(?:UTC|GMT)\s*\+\s*7(?::?00)?\b/gi,'WIB').replace(/\b(?:UTC|GMT)\s*\+\s*8(?::?00)?\b/gi,'WITA').replace(/\b(?:UTC|GMT)\s*\+\s*9(?::?00)?\b/gi,'WIT')
+    .replace(/\b(?:end of day|akhir hari|eod)\s+(\d{1,2}\s+\w+\.?\s+\d{4})\s+(UTC|WIB|WITA|WIT)\b/gi,'$1 23:59 $2')
+    .replace(/\b(\d{1,2}\s+\w+\.?\s+\d{4})\s+(?:end of day|akhir hari|eod)\s+(UTC|WIB|WITA|WIT)\b/gi,'$1 23:59 $2');
+ let low=t.toLowerCase();
  if(!t)throw Error('announcement text required');
  if(/\b(cst|ist|bst|est|pst|cet)\b/.test(low))throw Error('ambiguous timezone in announcement; use UTC/WIB/WITA/WIT or an offset');
  let found=[];
@@ -873,7 +892,15 @@ function parseAnnouncementJS(text){
  let d=found[0].d,kind=/game ?jam/.test(low)?'game-jam':/bounty/.test(low)?'bounty':/airdrop/.test(low)?'airdrop':/grant/.test(low)?'grant':'hackathon';
  return{deadline_utc:d.toISOString(),deadline_input:d.toISOString().slice(0,16).replace('T',' ')+' UTC',
   zones:Object.fromEntries(Object.entries(Z).map(([z,o])=>[z,new Date(d.getTime()+o*36e5).toISOString().slice(0,16).replace('T',' ')+' '+z])),
-  matched:found[0].matched,trace:found[0].trace,suggested_kind:kind,assumptions:['timezone taken only from the announcement text','one deadline per announcement']}}
+  matched:found[0].matched,trace:found[0].trace,suggested_kind:kind,
+  suggested_name:(()=>{let noUrl=t.replace(/https?:\/\/[^\s<>"]+/g,'');
+   for(let line of noUrl.split(/[.!?\n|]/)){let clean=line.replace(/\b(?:deadline|submissions? close|closes?|ditutup|batas akhir|tenggat|end of day|akhir hari)\b.*$/i,'').replace(/\b(?:prize|hadiah)\b.*$/i,'').trim();
+    if(clean.length>=3&&clean.length<=90&&!/\d{4}/.test(clean))return clean}return ''})(),
+  suggested_url:(t.match(/https?:\/\/[^\s<>"]+/)||[''])[0].replace(/[).,]+$/,''),
+  suggested_prize:(t.match(/(?:\$|USD|Rp)\s?[\d.,]+(?:\s?(?:k|m|juta|ribu))?/i)||[''])[0],
+  language:/desember|januari|pukul|ditutup|selasa|senin/.test(low)?'id':'en',confidence:'high',
+  warnings:d<Date.now()?['deadline is already in the past']:[],repairs:[],
+  assumptions:['timezone taken only from the announcement text','one deadline per announcement']}}
 async function parseAnnouncementUI(){
  let text=$('annText').value;lastParse=null;$('annFill').disabled=true;
  try{let r;
@@ -882,11 +909,16 @@ async function parseAnnouncementUI(){
   else r=parseAnnouncementJS(text);
   lastParse=r;$('annFill').disabled=false;
   $('annOut').innerHTML=icon('check-circle','icon icon-sm')+' <b>'+esc(r.deadline_input)+'</b><br>'+
-   Object.values(r.zones).map(esc).join(' · ')+'<br><small>matched: '+esc(r.matched)+' · suggested kind: '+esc(r.suggested_kind)+'</small>';
- }catch(e){$('annOut').innerHTML=icon('alert','icon icon-sm')+' <b>Refused:</b> '+esc(e.message)}}
+   Object.values(r.zones).map(esc).join(' · ')+'<br><small>matched: '+esc(r.matched)+' · kind: '+esc(r.suggested_kind)+
+   (r.suggested_name?' · name: '+esc(r.suggested_name):'')+(r.suggested_prize?' · prize: '+esc(r.suggested_prize):'')+
+   ' · confidence: '+esc(r.confidence||'high')+((r.warnings||[]).length?' · warning: '+esc(r.warnings.join(', ')):'')+'</small>';
+ }catch(e){$('annOut').innerHTML=icon('alert','icon icon-sm')+' <b>Refused:</b> '+esc(e.message)+
+  '<br><small>Repair: add UTC/WIB/WITA/WIT, Asia/Jakarta or UTC+7; fix weekday; one deadline at a time.</small>'}}
 function fillFromAnnouncement(){if(!lastParse)return;let f=$('form');
  f.deadline.value=lastParse.deadline_input;f.kind.value=lastParse.suggested_kind;
- if(!f.name.value)f.name.value='New deadline from announcement';
+ f.name.value=lastParse.suggested_name||f.name.value||'New deadline from announcement';
+ if(lastParse.suggested_url)f.url.value=lastParse.suggested_url;
+ if(lastParse.suggested_prize)f.prize.value=lastParse.suggested_prize;
  navigate('projects');setTimeout(()=>f.name.focus(),60)}
 function moveCalendar(n){let now=new Date();if(!calCursor)calCursor=new Date(Date.UTC(now.getFullYear(),now.getMonth(),1));
  calCursor=new Date(Date.UTC(calCursor.getUTCFullYear(),calCursor.getUTCMonth()+n,1));render()}
@@ -894,18 +926,22 @@ function renderCalendar(list){let el=$('calendarView');if(!el)return;
  let now=new Date();if(!calCursor)calCursor=new Date(Date.UTC(now.getFullYear(),now.getMonth(),1));
  let y=calCursor.getUTCFullYear(),mo=calCursor.getUTCMonth();
  let first=(new Date(Date.UTC(y,mo,1)).getUTCDay()+6)%7,days=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
- let byDay={};for(let p of list){let local=new Date(p._d.getTime()+7*36e5);
+ let byDay={};for(let p of list){let local=new Date(p._d.getTime()+Z[calZone]*36e5);
   if(local.getUTCFullYear()==y&&local.getUTCMonth()==mo)(byDay[local.getUTCDate()]??=[]).push(p)}
- let todayWib=new Date(Date.now()+7*36e5);
+ let todayWib=new Date(Date.now()+Z[calZone]*36e5);
  let cells='';for(let i=0;i<first;i++)cells+='<div class="calcell dim"></div>';
  for(let d=1;d<=days;d++){let isToday=todayWib.getUTCFullYear()==y&&todayWib.getUTCMonth()==mo&&todayWib.getUTCDate()==d;
   cells+=`<div class="calcell${isToday?' today':''}"><div class="calnum">${d}</div>`+
-   (byDay[d]||[]).map(p=>`<button type="button" class="calchip" onclick="editP('${esc(p.id)}')">${esc(new Date(p._d.getTime()+7*36e5).toISOString().slice(11,16))} ${esc(p.name)}</button>`).join('')+'</div>'}
+   (byDay[d]||[]).map(p=>`<button type="button" class="calchip" onclick="editP('${esc(p.id)}')">${esc(new Date(p._d.getTime()+Z[calZone]*36e5).toISOString().slice(11,16))} ${esc(p.name)}</button>`).join('')+'</div>'}
+ let monthList=Object.values(byDay).flat(),busiest=Object.entries(byDay).sort((a,b)=>b[1].length-a[1].length)[0];
+ let conflictDays=Object.entries(byDay).filter(([d,v])=>v.filter(p=>!['won','lost','archived'].includes(p.status)).length>=2).map(([d])=>d);
  el.innerHTML=`<div class="calhead"><button type="button" class="alt" onclick="moveCalendar(-1)">Prev</button>
-  <b>${calCursor.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})} · WIB</b>
+  <b>${calCursor.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})}</b>
+  <select aria-label="Calendar timezone" onchange="calZone=this.value;render()">${Object.keys(Z).map(z=>`<option ${z==calZone?'selected':''}>${z}</option>`).join('')}</select>
   <button type="button" class="alt" onclick="moveCalendar(1)">Next</button></div>
+  <p><small>${monthList.length} deadline(s) this month · busiest day ${busiest?busiest[0]+' ('+busiest[1].length+')':'—'} · conflict days ${conflictDays.length?conflictDays.join(', '):'none'} · zone ${calZone}</small></p>
   <div class="calgrid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="caldow">${d}</div>`).join('')}${cells}</div>`}
-const REM_OFFSETS=[['7d',168],['48h',48],['24h',24],['1h',1]];
+const REM_OFFSETS=[['14d',336],['7d',168],['3d',72],['48h',48],['24h',24],['12h',12],['1h',1],['30m',0.5]];
 function enabledOffsets(){try{let v=JSON.parse(localStorage.getItem('deadlineOpsOffsets')||'null');
  return Array.isArray(v)?v:REM_OFFSETS.map(x=>x[0])}catch(e){return REM_OFFSETS.map(x=>x[0])}}
 function toggleOffset(label,on){let cur=new Set(enabledOffsets());on?cur.add(label):cur.delete(label);
@@ -915,18 +951,22 @@ function reminderList(){let now=Date.now(),enabled=new Set(enabledOffsets()),out
   let dl=new Date(p.deadline_utc).getTime();
   for(let [label,hours] of REM_OFFSETS){if(!enabled.has(label))continue;
    let at=dl-hours*36e5;if(at<=now&&now>=dl)continue;
-   out.push({id:p.id,name:p.name,offset:label,at,state:at<=now?'due':'upcoming',health:health(p)})}}
+   out.push({id:p.id,name:p.name,offset:label,at,state:at<=now?'due':'upcoming',health:health(p),escalation:hours<=1?'final':hours<=24?'urgent':hours<=72?'prepare':'plan',action:at<=now&&hours<=24?'submit or extend now':at<=now?'prepare proof and links':'schedule the work block'})}}
  return out.sort((a,b)=>(a.state=='due'?0:1)-(b.state=='due'?0:1)||a.at-b.at)}
+function snoozeReminder(key){let seen={};try{seen=JSON.parse(localStorage.getItem('deadlineOpsSnoozed')||'{}')}catch(e){}
+ seen[key]=Date.now()+36e5;localStorage.setItem('deadlineOpsSnoozed',JSON.stringify(seen));renderReminders()}
 function dismissReminder(key){let seen={};try{seen=JSON.parse(localStorage.getItem('deadlineOpsDismissed')||'{}')}catch(e){}
  seen[key]=Date.now();localStorage.setItem('deadlineOpsDismissed',JSON.stringify(seen));renderReminders()}
 function renderReminders(){let row=$('offsetRow'),el=$('reminderList');if(!row||!el)return;
  let enabled=new Set(enabledOffsets());
  row.innerHTML=REM_OFFSETS.map(([l])=>`<label><input type="checkbox" ${enabled.has(l)?'checked':''} onchange="toggleOffset('${l}',this.checked)"> ${l} before</label>`).join('');
  let dismissed={};try{dismissed=JSON.parse(localStorage.getItem('deadlineOpsDismissed')||'{}')}catch(e){}
- let list=reminderList().filter(r=>!dismissed[r.id+':'+r.offset]).slice(0,12);
+ let snoozed={};try{snoozed=JSON.parse(localStorage.getItem('deadlineOpsSnoozed')||'{}')}catch(e){}
+ let list=reminderList().filter(r=>!dismissed[r.id+':'+r.offset]&&!(snoozed[r.id+':'+r.offset]>Date.now())).slice(0,20);
  el.innerHTML=list.length?list.map(r=>`<div class="remrow ${r.state}"><span>${icon('bell','icon icon-sm')} <b>${esc(r.name)}</b>
-  <small>${r.offset} before · ${r.state} · remind ${new Date(r.at).toISOString().slice(0,16).replace('T',' ')} UTC · health ${r.health}</small></span>
+  <small>${r.offset} before · ${r.state} · ${esc(r.escalation)} · ${esc(r.action)} · remind ${new Date(r.at).toISOString().slice(0,16).replace('T',' ')} UTC · health ${r.health}</small></span>
   <span><button type="button" class="alt" onclick="editP('${esc(r.id)}')">${icon('pencil','icon icon-sm')} Edit</button>
+  <button type="button" class="alt" onclick="snoozeReminder('${esc(r.id)}:${r.offset}')">Snooze 1h</button>
   <button type="button" class="alt" onclick="dismissReminder('${esc(r.id)}:${r.offset}')">Dismiss</button></span></div>`).join('')
   :'<p><small>No reminders due or upcoming for the enabled offsets. Add a deadline and reminders appear here automatically.</small></p>'}
 async function runSelfcheck(){let el=$('selfcheckOut');
@@ -995,7 +1035,7 @@ async function sprintTool(){try{let code=$('sprintCode').value,limit=$('sprintLi
    '<div class="healthline" style="margin:8px 0"><i style="width:'+Math.min(100,r.budget_used_pct)+'%"></i></div><small>'+
    r.budget_used_pct+'% of budget · '+r.code_lines+' code · '+r.comment_lines+' comment · '+r.blank_lines+' blank · '+
    r.chars+' chars · longest line '+r.longest_line.number+' ('+r.longest_line.length+' chars) · '+
-   r.long_lines_over_100+' lines over 100 chars · avg '+r.avg_chars_per_code_line+' chars/code line'+
+   r.long_lines_over_100+' lines over 100 chars · avg '+r.avg_chars_per_code_line+' chars/code line · '+(r.language_guess||'')+' · duplicates '+(r.duplicate_lines||0)+' · TODO '+(r.todo_markers||0)+((r.suggestions||[]).length?' · '+esc(r.suggestions.join('; ')):'')+
    (r.cut_needed?' · cut '+r.cut_needed+' lines':'')+'</small>';
  }catch(e){$('sprintOut').innerHTML=icon('alert','icon icon-sm')+' '+esc(e.message)}}
 const FREESTYLE_PARTS={mechanic:['one-button timing','route planning on a shrinking map','trading identical-looking cards','rhythm call-and-response','gravity flipping','echo recording and replay','sorting by sound alone','balancing a shared tower'],
@@ -1015,7 +1055,8 @@ async function freestyleTool(){try{let seed=$('freeSeed').value.trim()||'deadlin
    r={tool:'freestyle',seed,...variants[0],count,variants}}
   freeVariants=r.variants||[r];pickFreestyle(0);
   $('freeOut').innerHTML=freeVariants.map((v,i)=>'<button type="button" class="alt" data-free="'+i+'" aria-pressed="'+(i==0)+'" onclick="pickFreestyle('+i+')" style="display:block;width:100%;text-align:left;margin:0 0 6px">'+icon('bulb','icon icon-sm')+' '+esc(v.prompt)+'</button>').join('')+
-   '<small>seed: '+esc(r.seed)+' · tap a variant, then create its deadline</small>';
+   '<small>seed: '+esc(r.seed)+' · tap a variant, then create its deadline'+(freeVariants[0].scores?' · scores novelty '+freeVariants[0].scores.novelty+' feasibility '+freeVariants[0].scores.feasibility+' booth '+freeVariants[0].scores.booth_readability:'')+'</small>'+
+   (freeVariants[0].build_plan?'<br><small>Build plan: '+esc(freeVariants[0].build_plan.join(' → '))+'</small>':'');
  }catch(e){$('freeOut').innerHTML=icon('alert','icon icon-sm')+' '+esc(e.message)}}
 function freestyleCreate(){if(!lastFreestyle)return;let f=$('form');
  f.name.value='Freestyle: '+lastFreestyle.mechanic;f.kind.value='other';f.status.value='idea';f.priority.value='normal';
@@ -1048,7 +1089,7 @@ function enduranceJS(){let now=Date.now(),open=projects.filter(p=>!['won','lost'
 async function enduranceTool(){try{let r;
   if(api){let resp=await fetch('/api/tools/endurance');r=await resp.json();if(!resp.ok)throw Error(r.error)}
   else r=enduranceJS();
-  $('endOut').innerHTML=icon(r.score==100?'check-circle':'alert','icon icon-sm')+' <b>Readiness '+r.score+'/100</b> — '+esc(r.verdict)+'<br>'+
+  $('endOut').innerHTML=icon(r.score==100?'check-circle':'alert','icon icon-sm')+' <b>Readiness '+(r.weighted_score??r.score)+'/100 weighted</b> — '+esc(r.verdict)+'<br>'+
    r.checks.map(c=>'<small>'+icon(c.ok?'check':'x','icon icon-sm')+' '+esc(c.name)+': '+esc(c.detail)+'</small>').join('<br>')+
    (r.next_deadline?'<br><small>Next: '+esc(r.next_deadline.name)+' in '+esc(r.next_deadline.countdown)+'</small>':'')+
    '<br><b>Next actions</b><br>'+(r.actions||[]).map(a=>'<small>'+icon('arrow-right','icon icon-sm')+' '+esc(a)+'</small>').join('<br>');

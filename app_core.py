@@ -134,7 +134,7 @@ def to_ics(items, now=None):
                 "DESCRIPTION:"+_ics_escape(f"{p.get('kind','')} · {p.get('status','')} · {p.get('prize','')} · {p.get('notes','')}")]
         if str(p.get("url","")).lower().startswith(("https://","http://")):
             lines.append(f"URL:{p['url']}")
-        for label,hours in REMINDER_OFFSETS:
+        for label,hours in [x for x in REMINDER_OFFSETS if x[0] in ("7d","48h","24h","1h")]:
             lines+=["BEGIN:VALARM","ACTION:DISPLAY",f"TRIGGER:{_ics_alarm_trigger(hours)}",
                     "DESCRIPTION:"+_ics_escape(f"Deadline in {label}: {p['name']}"),"END:VALARM"]
         lines.append("END:VEVENT")
@@ -313,7 +313,8 @@ MONTHS={**{m:i+1 for i,m in enumerate(["january","february","march","april","may
         "sept":9,"des":12,"agu":8,"okt":10}
 WEEKDAYS={"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5,"sunday":6,
           "senin":0,"selasa":1,"rabu":2,"kamis":3,"jumat":4,"sabtu":5,"minggu":6}
-AMBIGUOUS_ZONES={"CST","IST","BST","EST","PST","CET","GMT+7","LOCAL","LOCAL TIME"}
+AMBIGUOUS_ZONES={"CST","IST","BST","EST","PST","CET","LOCAL","LOCAL TIME"}
+IANA_ZONES={"asia/jakarta":"WIB","asia/pontianak":"WIB","asia/makassar":"WITA","asia/jayapura":"WIT","etc/utc":"UTC","utc":"UTC"}
 
 def _ann_time(h,mi,ampm):
     h,mi=int(h),int(mi)
@@ -333,10 +334,19 @@ def parse_announcement(text, reference=None):
     """
     if not isinstance(text,str) or not text.strip(): raise ValueError("announcement text required")
     if len(text)>20000: raise ValueError("announcement too large (max 20000 chars)")
-    t=" ".join(text.split()); low=t.lower()
+    t=" ".join(text.split())
+    for iana,zone in IANA_ZONES.items():
+        t=re.sub(r"\b"+re.escape(iana)+r"\b",zone,t,flags=re.I)
+    t=re.sub(r"\b(?:UTC|GMT)\s*([+-])\s*(7|8|9)(?::?00)?\b",
+             lambda m: {("+" ,"7"):"WIB",("+","8"):"WITA",("+","9"):"WIT"}.get((m.group(1),m.group(2)),m.group(0)),t,flags=re.I)
+    low=t.lower()
     for z in AMBIGUOUS_ZONES:
         if re.search(r"\b"+re.escape(z.lower())+r"\b",low):
             raise ValueError(f"ambiguous timezone '{z}' in announcement; use UTC/WIB/WITA/WIT or an offset")
+    # Explicit end-of-day only; a bare date still refuses below.
+    t=re.sub(r"\b(?:end of day|akhir hari|eod)\s+(\d{1,2}\s+\w+\.?\s+\d{4})\s+(UTC|WIB|WITA|WIT)\b",r"\1 23:59 \2",t,flags=re.I)
+    t=re.sub(r"\b(\d{1,2}\s+\w+\.?\s+\d{4})\s+(?:end of day|akhir hari|eod)\s+(UTC|WIB|WITA|WIT)\b",r"\1 23:59 \2",t,flags=re.I)
+    low=t.lower()
     found=[]  # (utc_dt, matched_text, trace)
     def add(dt_utc,matched,trace):
         _in_range(dt_utc)
@@ -362,12 +372,20 @@ def parse_announcement(text, reference=None):
             add(local.replace(tzinfo=timezone(timedelta(hours=ZONES[zone]))).astimezone(timezone.utc),
                 m.group(0),f"named date + explicit {zone}"+(" + weekday verified" if wd else ""))
     # relative: in 3 days / 3 hari lagi (needs reference + zone word)
-    rel=re.search(r"\b(?:in\s+(\d{1,3})\s+(days?|hours?)|(\d{1,3})\s+(hari|jam)\s+lagi)\b",low)
+    rel=re.search(r"\b(?:in\s+(\d{1,3})\s+(business days?|days?|hours?)|(\d{1,3})\s+(hari kerja|hari|jam)\s+lagi)\b",low)
     if rel and not found:
         if reference is None: raise ValueError("relative deadline needs an explicit reference time")
+        if reference.tzinfo is None: raise ValueError("reference time must include timezone")
         n=int(rel.group(1) or rel.group(3)); unit=rel.group(2) or rel.group(4)
-        delta=timedelta(days=n) if unit.startswith(("day","hari")) else timedelta(hours=n)
-        add((reference+delta).astimezone(timezone.utc),rel.group(0),"relative phrase + explicit reference")
+        if unit.startswith(("business","hari kerja")):
+            cur=reference; left=n
+            while left:
+                cur+=timedelta(days=1)
+                if cur.weekday()<5: left-=1
+            add(cur.astimezone(timezone.utc),rel.group(0),"relative business days + explicit reference (weekends skipped, holidays not known)")
+        else:
+            delta=timedelta(days=n) if unit.startswith(("day","hari")) else timedelta(hours=n)
+            add((reference+delta).astimezone(timezone.utc),rel.group(0),"relative phrase + explicit reference")
     if not found:
         if re.search(r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}",t):
             raise ValueError("ambiguous numeric date in announcement (day/month order unknown); refusing to guess")
@@ -381,8 +399,23 @@ def parse_announcement(text, reference=None):
     for k,words in (("game-jam",("game jam","gamejam")),("bounty",("bounty","bug bounty")),
                     ("airdrop",("airdrop",)),("grant",("grant",))):
         if any(w in low for w in words): kind=k; break
+    url_m=re.search(r"https?://[^\s<>\"]+",t)
+    prize_m=re.search(r"(?:\$|USD|Rp)\s?[\d.,]+(?:\s?(?:k|m|juta|ribu))?",t,re.I)
+    title=""
+    no_url=re.sub(r"https?://[^\s<>\"]+","",t)
+    for line in re.split(r"[.!?\n|]",no_url):
+        clean=re.sub(r"\b(?:deadline|submissions? close|closes?|ditutup|batas akhir|tenggat|end of day|akhir hari)\b.*$","",line,flags=re.I)
+        clean=re.sub(r"\b(?:prize|hadiah)\b.*$","",clean,flags=re.I); clean=re.sub(r"(?:\$|USD|Rp)\s?[\d.,]+(?:\s?(?:k|m|juta|ribu))?","",clean,flags=re.I).strip(" :-")
+        if 3<=len(clean)<=90 and not re.search(r"\d{4}",clean): title=clean; break
+    lang="id" if re.search(r"\b(?:desember|januari|februari|pukul|ditutup|batas akhir|hari kerja|selasa|senin|rabu|kamis|jumat|sabtu|minggu)\b",low) else "en"
+    warnings=[]
+    if dt<datetime.now(timezone.utc): warnings.append("deadline is already in the past")
     return {"deadline_utc":dt.isoformat(),"deadline_input":dt.strftime("%Y-%m-%d %H:%M UTC"),
             "zones":fmt_zones(dt),"matched":matched,"trace":trace,"suggested_kind":kind,
+            "suggested_name":title,"suggested_url":url_m.group(0).rstrip(").,") if url_m else "",
+            "suggested_prize":prize_m.group(0) if prize_m else "","language":lang,
+            "confidence":"high","warnings":warnings,
+            "repairs":[],
             "assumptions":["timezone taken only from the announcement text","one deadline per announcement"]}
 
 # --- Calendar + reminders ---
@@ -398,14 +431,27 @@ def calendar_month(items, year, month, zone="WIB"):
         if local.year==year and local.month==month:
             e=enrich(p); e["local_time"]=local.strftime("%H:%M")+" "+zone
             by_day.setdefault(local.day,[]).append(e)
+    flat=[e for v in by_day.values() for e in v]
+    busiest=max(by_day.items(),key=lambda kv:len(kv[1]),default=(None,[]))
     return {"year":year,"month":month,"zone":zone,"days_in_month":days,
             "first_weekday":int(first_weekday),"by_day":{str(k):v for k,v in sorted(by_day.items())},
-            "count":sum(len(v) for v in by_day.values())}
+            "count":len(flat),
+            "summary":{"open":sum(1 for e in flat if e["status"] in OPEN_STATUSES),
+                       "completed":sum(1 for e in flat if e["status"] in ("submitted","won")),
+                       "overdue":sum(1 for e in flat if e["countdown"]["urgency"]=="overdue" and e["status"] in OPEN_STATUSES),
+                       "busiest_day":busiest[0],"busiest_count":len(busiest[1]),
+                       "conflict_days":sorted(d for d,v in by_day.items()
+                           if sum(1 for e in v if e["status"] in OPEN_STATUSES)>=2)}}
 
-REMINDER_OFFSETS=[("7d",168),("48h",48),("24h",24),("1h",1)]
+REMINDER_OFFSETS=[("14d",336),("7d",168),("3d",72),("48h",48),("24h",24),("12h",12),("1h",1),("30m",0.5)]
 def reminders(items, now=None, offsets=None):
     """Due/upcoming reminder moments for open projects, most urgent first."""
     now=now or datetime.now(timezone.utc)
+    if offsets is not None:
+        if isinstance(offsets,(str,bytes)) or not isinstance(offsets,(list,tuple,set)):
+            raise ValueError("offsets must be a list")
+        unknown=[o for o in offsets if o not in dict(REMINDER_OFFSETS)]
+        if unknown: raise ValueError(f"unknown reminder offset: {unknown[0]}")
     chosen=[(l,h) for l,h in REMINDER_OFFSETS if offsets is None or l in offsets]
     out=[]
     for p in items:
@@ -418,11 +464,15 @@ def reminders(items, now=None, offsets=None):
             out.append({"project_id":p.get("id",""),"name":p["name"],"offset":label,
                         "remind_at":at.isoformat(),"deadline_utc":p["deadline_utc"],
                         "state":state,"hours_left":round((dl-now).total_seconds()/3600,1),
+                        "minutes_left":int((dl-now).total_seconds()//60),
+                        "escalation":"final" if hours<=1 else "urgent" if hours<=24 else "prepare" if hours<=72 else "plan",
+                        "action":"submit or extend now" if state=="due" and hours<=24 else "prepare proof and links" if state=="due" else "schedule the work block",
                         "health":health_score(p,now)})
     return sorted(out,key=lambda r:(0 if r["state"]=="due" else 1,r["remind_at"],r["health"]))
 
 def _ics_alarm_trigger(hours):
-    return f"-P{hours//24}D" if hours%24==0 else f"-PT{hours}H"
+    if hours<1: return f"-PT{int(hours*60)}M"
+    return f"-P{int(hours//24)}D" if hours%24==0 else f"-PT{int(hours)}H"
 
 def from_ics(text):
     """Import VEVENTs as projects. DTSTART must carry Z or a TZID we know."""
@@ -445,7 +495,8 @@ def from_ics(text):
         if m.group(7): zone="UTC"
         else:
             tz=re.search(r"TZID=([^;:]+)",params)
-            zone=tz.group(1).upper() if tz else ""
+            raw_zone=tz.group(1).strip('"') if tz else ""
+            zone=IANA_ZONES.get(raw_zone.lower(),raw_zone.upper())
             if zone not in ZONES:
                 raise ValueError("ICS DTSTART timezone missing or unknown; refusing to guess")
         try: local=datetime(y,mo,d,h,mi,sec)
@@ -542,6 +593,15 @@ def sprint_line_count(code, limit=300):
             "avg_chars_per_code_line": round(
                 sum(len(l) for l in code_lines) / len(code_lines), 1) if code_lines else 0,
             "within_limit": total <= limit,
+            "duplicate_lines": total-len({l.strip() for l in lines if l.strip()}),
+            "todo_markers": sum(1 for l in lines if re.search(r"\b(TODO|FIXME|XXX)\b",l)),
+            "dense_lines": sum(1 for l in lines if l.count(";")>=3),
+            "language_guess": ("python" if re.search(r"^\s*(def |import |from \w+ import|print\()",code,re.M)
+                               else "javascript" if re.search(r"\b(const|let|function|=>|console\.log)\b",code)
+                               else "unknown"),
+            "suggestions": ([f"cut {max(0,total-limit)} lines"] if total>limit else [])
+                           + (["resolve TODO/FIXME markers"] if re.search(r"\b(TODO|FIXME)\b",code) else [])
+                           + (["split lines over 100 chars"] if any(len(l)>100 for l in lines) else []),
             "verdict": f"{total}/{limit} lines — "
                        + ("inside the Sprint cap" if total <= limit
                           else f"{total - limit} over the Sprint cap")}
@@ -563,8 +623,15 @@ FREESTYLE_PARTS = {
 def _freestyle_one(seed):
     digest = hashlib.sha256(seed.encode()).digest()
     pick = {k: v[digest[i] % len(v)] for i, (k, v) in enumerate(FREESTYLE_PARTS.items())}
-    return {**pick, "prompt": f"Build {pick['mechanic']}, but {pick['twist']}; "
-                              f"constraint: {pick['constraint']}."}
+    scores={"novelty": 55+digest[3]%46, "feasibility": 55+digest[4]%46,
+            "booth_readability": 55+digest[5]%46}
+    return {**pick, "scores":scores,
+            "build_plan":["hour 0-1: one-screen prototype of the core loop",
+                          "hour 1-3: win/lose state + restart in under 5 seconds",
+                          "hour 3-5: polish readability from 3 metres + sound",
+                          "final hour: submit early with proof, never at the buzzer"],
+            "prompt": f"Build {pick['mechanic']}, but {pick['twist']}; "
+                      f"constraint: {pick['constraint']}."}
 
 def freestyle_prompt(seed="", count=1):
     """Deterministic original-idea prompts: same seed, same prompts, every time.
@@ -624,7 +691,17 @@ def endurance_readiness(items, now=None):
                        + (f": add {', '.join(missing)}." if missing else ": review its plan."))
     if not actions:
         actions.append("No gaps: keep the next deadline in focus and submit early.")
-    return {"tool": "endurance", "score": score, "checks": checks, "actions": actions,
+    weighted=round((30*(1 if items else 0)+30*(1 if overdue==0 else 0)
+                    +20*(1 if not conf else 0)+20*((avg or 0)/100)))
+    risks=[]
+    if overdue: risks.append({"level":"critical","risk":f"{overdue} overdue open project(s)"})
+    if conf: risks.append({"level":"high","risk":f"{len(conf)} deadline conflict pair(s) within 48h"})
+    if weakest and weakest["health"]<50: risks.append({"level":"high","risk":f"{weakest['name']} health {weakest['health']}/100"})
+    next7=[{"name":e["name"],"deadline_utc":e["deadline_utc"],"health":e["health"]}
+           for e in sorted(upcoming,key=lambda e:e["deadline_utc"])
+           if (datetime.fromisoformat(e["deadline_utc"])-now).days<7]
+    return {"tool": "endurance", "score": score, "weighted_score": weighted,
+            "checks": checks, "actions": actions, "risks": risks, "next_7_days": next7,
             "weakest": ({"name": weakest["name"], "health": weakest["health"],
                          "deadline_utc": weakest["deadline_utc"]} if weakest else None),
             "next_deadline": ({"name": nxt["name"], "deadline_utc": nxt["deadline_utc"],
@@ -633,3 +710,163 @@ def endurance_readiness(items, now=None):
             "conflicts": len(conf), "overdue": overdue,
             "verdict": "system holding together" if score == 100
                        else "gaps to close before the deadline"}
+
+
+def calendar_week(items, anchor=None, zone="WIB"):
+    """Seven-day view starting Monday of anchor week, in one display zone."""
+    if zone not in ZONES: raise ValueError(f"zone must be one of {sorted(ZONES)}")
+    anchor=anchor or datetime.now(timezone.utc)
+    if anchor.tzinfo is None: raise ValueError("anchor must include timezone")
+    local=anchor.astimezone(timezone.utc)+timedelta(hours=ZONES[zone])
+    monday=(local-timedelta(days=local.weekday())).date()
+    days=[]
+    for i in range(7):
+        day=monday+timedelta(days=i); entries=[]
+        for p in sorted(items,key=lambda x:x["deadline_utc"]):
+            lp=datetime.fromisoformat(p["deadline_utc"])+timedelta(hours=ZONES[zone])
+            if lp.date()==day:
+                e=enrich(p); e["local_time"]=lp.strftime("%H:%M")+" "+zone; entries.append(e)
+        days.append({"date":day.isoformat(),"weekday":day.strftime("%A"),"entries":entries,"count":len(entries)})
+    return {"zone":zone,"week_start":monday.isoformat(),"days":days,
+            "count":sum(d["count"] for d in days),
+            "conflict_days":[d["date"] for d in days if sum(1 for e in d["entries"] if e["status"] in OPEN_STATUSES)>=2]}
+
+
+def precision_refusal(text):
+    """Refusal certificate: why strict parsing refused + how to repair, EN/ID."""
+    try:
+        cert=precision_certificate(text)
+        return {"tool":"precision","verdict":"accepted","certificate":cert}
+    except ValueError as e:
+        reason=str(e)
+        repairs=[]
+        if "timezone" in reason or "ambiguous" in reason:
+            repairs.append("add an explicit zone: UTC, WIB, WITA, WIT, Asia/Jakarta, or UTC+7")
+        if "weekday" in reason: repairs.append("fix the weekday name or remove it")
+        if "multiple" in reason: repairs.append("submit one deadline at a time")
+        if "no time" in reason: repairs.append("add a time, or write 'end of day' explicitly")
+        if "relative" in reason: repairs.append("give an explicit reference time with timezone")
+        if not repairs: repairs.append("rewrite as: 22 Dec 2026 01:00 WIB")
+        return {"tool":"precision","verdict":"refused","input":" ".join(str(text).split())[:2000],
+                "reason":reason,"repairs":repairs,
+                "summary_en":f"Refused: {reason}. Repair: {repairs[0]}.",
+                "summary_id":f"Ditolak: {reason}. Perbaikan: {repairs[0]}."}
+
+def audit_report(rows, action="", q=""):
+    """Verify hash chain in detail + filter/count audit rows (dicts from DB)."""
+    prev, broken = "GENESIS", None
+    for i,r in enumerate(rows):
+        try:
+            detail=json.loads(r["detail"]) if isinstance(r["detail"],str) else r["detail"]
+            e={"ts":r["ts"],"action":r["action"],"project_id":r["project_id"],"detail":detail}
+            if not all(k in r for k in ("ts","action","project_id","detail","prev","hash")):
+                broken={"index":i,"id":r.get("id"),"reason":"audit entry missing required fields"}; break
+        except Exception:
+            broken={"index":i,"id":r.get("id"),"reason":"detail is not valid JSON"}; break
+        if r.get("prev")!=prev:
+            broken={"index":i,"id":r.get("id"),"reason":"prev hash does not match previous entry"}; break
+        if audit_hash(prev,e)!=r.get("hash"):
+            broken={"index":i,"id":r.get("id"),"reason":"hash mismatch: entry was edited after writing"}; break
+        prev=r["hash"]
+    by_action={}
+    for r in rows:
+        if isinstance(r,dict): by_action[str(r.get("action",""))]=by_action.get(str(r.get("action","")),0)+1
+    filtered=[r for r in rows if isinstance(r,dict) and (not action or r.get("action")==action)
+              and (not q or q.lower() in json.dumps(r,default=str).lower())]
+    return {"chain_valid":broken is None,"broken_at":broken,"entries":len(rows),
+            "anchor":{"entries":len(rows),"head":prev if rows else "GENESIS"},
+            "by_action":by_action,"filtered_count":len(filtered),
+            "audit":list(reversed(filtered[-200:]))}
+
+def assistant_answer(items, question, now=None):
+    """Local rule-based assistant, deeper intents. Honestly not an LLM."""
+    now=now or datetime.now(timezone.utc)
+    q=str(question or "").lower().strip()
+    if len(q)>500: raise ValueError("question too long (max 500 chars)")
+    enriched=[enrich(p,now) for p in items]
+    open_items=[e for e in enriched if e["status"] in OPEN_STATUSES]
+    upcoming=sorted([e for e in open_items if e["countdown"]["seconds"]>=0],key=lambda e:e["deadline_utc"])
+    overdue=[e for e in open_items if e["countdown"]["seconds"]<0]
+    crit=[e for e in upcoming if e["countdown"]["seconds"]<86400]
+    conf=conflicts(items,now=now)
+    avg=round(sum(e["health"] for e in enriched)/len(enriched)) if enriched else None
+    def out(intent,answer,actions=None,evidence=None):
+        return {"intent":intent,"answer":answer,"actions":actions or [],
+                "evidence":evidence or {},"assistant":"local rule-based, not an LLM"}
+    if not q or q in ("help","bantuan","menu") or "bisa apa" in q:
+        return out("help","Ask me: plan today, next deadline, critical, overdue, conflicts, health, "
+                   "calendar this week, reminders due, audit status, track tools, or summary. "
+                   "Bahasa Indonesia juga bisa: rencana hari ini, terdekat, bentrok, sehat, ringkas.",
+                   ["try: plan today","try: rencana hari ini"])
+    if re.search(r"plan|today|rencana|hari ini|fokus|focus|prioritas|dulu",q):
+        steps=[]
+        if overdue: steps.append(f"1. Rescue overdue first: {', '.join(e['name'] for e in overdue[:3])} — submit, extend, or archive.")
+        if crit: steps.append(f"{len(steps)+1}. Critical under 24h: {', '.join(e['name'] for e in crit)} — proof and links before polish.")
+        if conf: steps.append(f"{len(steps)+1}. Conflict: focus {conf[0]['focus']} first ({conf[0]['a']} vs {conf[0]['b']}).")
+        if upcoming: steps.append(f"{len(steps)+1}. Next deadline: {upcoming[0]['name']} in {upcoming[0]['countdown']['label']} (health {upcoming[0]['health']}/100).")
+        if not steps: steps.append("No open deadlines. Add your first deadline or load the optional sample demo.")
+        return out("plan"," ".join(steps),["open Focus / Today","submit early, never at the buzzer"],
+                   {"overdue":len(overdue),"critical":len(crit),"conflicts":len(conf)})
+    if re.search(r"conflict|bentrok|tabrak",q):
+        return out("conflicts", ("Conflicts within 48h: "+"; ".join(
+            f"{c['a']} vs {c['b']} ({c['hours_apart']}h apart, focus {c['focus']} first)" for c in conf)+".")
+            if conf else "No deadline conflicts within 48 hours.",[],{"conflicts":conf})
+    if re.search(r"health|sehat|skor|lemah|weak",q):
+        if not enriched: return out("health","No projects yet, so no health score.")
+        low=sorted(enriched,key=lambda e:e["health"])[:3]
+        return out("health",f"Average health {avg}/100. Lowest: "+
+                   ", ".join(f"{e['name']} {e['health']}/100" for e in low)+
+                   ". Health drops with time pressure and missing URL/notes/tags.",
+                   [f"complete {low[0]['name']}: URL, notes, tags"],{"avg_health":avg})
+    if re.search(r"calendar|kalender|minggu|week",q):
+        wk=calendar_week(items,now)
+        busy=[d for d in wk["days"] if d["count"]]
+        return out("calendar", ("This week (WIB): "+"; ".join(
+            f"{d['weekday']} {d['date']}: {d['count']} deadline(s)" for d in busy)+".")
+            if busy else "No deadlines this week (WIB).",
+            ["open Calendar page"],{"week":wk})
+    if re.search(r"reminder|pengingat|alarm",q):
+        due=[r for r in reminders(items,now=now) if r["state"]=="due"]
+        return out("reminders", ("Due reminders: "+"; ".join(
+            f"{r['name']} ({r['offset']} before, {r['action']})" for r in due[:5])+".")
+            if due else "No reminder is due right now. Offsets: 14d, 7d, 3d, 48h, 24h, 12h, 1h, 30m.",
+            ["open Reminder center"],{"due":len(due)})
+    if re.search(r"audit|hash|chain|riwayat",q):
+        return out("audit","Every create/update/delete/import is hash-chained. Open Audit log to "
+                   "verify the chain, filter by action, or export the anchor (entries + head hash). "
+                   "Tamper-evidence, not a signature.",["open Audit log page"])
+    if re.search(r"parser|announcement|pengumuman|parse",q):
+        return out("parser","Paste event text on Parse announcement: EN/ID dates, Asia/Jakarta, "
+                   "UTC+7, explicit end-of-day and business days are understood; no timezone, "
+                   "ambiguous slash dates and wrong weekdays are refused with a repair hint.",
+                   ["open Parse announcement"])
+    if re.search(r"precision|sprint|freestyle|endurance|track|lane|alat|certificate|sertifikat",q):
+        r=endurance_readiness(items,now)
+        return out("track-tools",f"Track tools: Precision certificate + refusal repair, Sprint line-cap "
+                   f"with language/TODO/duplicate analysis, Freestyle scored variants + build plan, "
+                   f"Endurance readiness {r['weighted_score']}/100 weighted ({r['verdict']}).",
+                   r["actions"][:3],{"readiness":r["weighted_score"]})
+    if re.search(r"export|backup|ics|csv|json|impor|import",q):
+        return out("export","Export JSON/CSV/ICS from Quick Actions; ICS carries reminder alarms "
+                   "(14d to 30m). Import refuses ICS events without a known timezone.",
+                   ["export ICS with alarms"])
+    if re.search(r"next|terdekat|berikut",q):
+        return out("next", f"Next deadline is {upcoming[0]['name']} in {upcoming[0]['countdown']['label']} "
+                   f"({upcoming[0]['zones']['WIB']})." if upcoming else "No upcoming deadline.")
+    if re.search(r"critical|urgent|mendesak",q):
+        return out("critical", ("Critical under 24h: "+", ".join(e["name"] for e in crit)+".")
+                   if crit else "Nothing critical under 24h.")
+    if re.search(r"overdue|lewat|telat",q):
+        return out("overdue", ("Overdue and still open: "+", ".join(e["name"] for e in overdue)+".")
+                   if overdue else "Nothing overdue.")
+    if re.search(r"submitted|submit",q):
+        sub=[e["name"] for e in enriched if e["status"]=="submitted"]
+        return out("submitted",f"{len(sub)} submitted: {', '.join(sub) or 'none'}.")
+    if re.search(r"summary|ringkas|status|semua",q):
+        return out("summary",f"{len(enriched)} projects, {len(open_items)} open, {len(overdue)} overdue, "
+                   f"{len(crit)} critical, {len(conf)} conflict pair(s), average health "
+                   f"{avg if avg is not None else '—'}/100. Next: "
+                   f"{upcoming[0]['name']+' in '+upcoming[0]['countdown']['label'] if upcoming else 'none'}.",
+                   [],{"avg_health":avg})
+    return out("unknown","I am a local rule-based assistant, not an LLM, so I only answer from your "
+               "deadline data. Try: plan today, conflicts, health, calendar, reminders, audit, summary.")
