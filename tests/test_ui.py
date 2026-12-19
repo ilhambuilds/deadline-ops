@@ -16,6 +16,6 @@ class UiPolish(unittest.TestCase):
  def test_mobile_blur_off_and_focus(self):
   self.assertIn("backdrop-filter:none!important",HTML);self.assertIn(":focus-visible",HTML)
  def test_empty_skeleton_semantic_sidebar(self):
-  for x in ["Clear filters","skel","b-critical","b-submitted","paintNav","avatar","Strict timezones. Zero guessing."]:
+  for x in ["Clear filters","skel","b-critical","b-submitted","paintNav","No account, no password","Strict timezones. Zero guessing."]:
    self.assertIn(x,HTML)
 if __name__=="__main__":unittest.main()

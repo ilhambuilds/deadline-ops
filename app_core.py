@@ -6,19 +6,29 @@ ZONES={"UTC":0,"WIB":7,"WITA":8,"WIT":9}
 STATUSES={"idea","registered","building","submitted","judging","won","lost","archived"}
 KINDS={"hackathon","bounty","airdrop","game-jam","grant","other"}
 PRIORITIES={"low","normal","high","critical"}
+MIN_YEAR,MAX_YEAR=2000,2100
+
+def _in_range(dt_utc):
+    if not MIN_YEAR<=dt_utc.year<=MAX_YEAR:
+        raise ValueError(f"deadline year must be {MIN_YEAR}-{MAX_YEAR}")
+    return dt_utc
 
 def parse_deadline(s):
     if not isinstance(s,str) or not s.strip(): raise ValueError("deadline required")
     s=s.strip()
     m=re.match(r"^(.+?)\s+(UTC|WIB|WITA|WIT)$",s,re.I)
-    if m:
-        base,zone=m.group(1),m.group(2).upper()
-        dt=datetime.fromisoformat(base.replace(" ","T"))
-        if dt.tzinfo: raise ValueError("zone given twice")
-        return dt.replace(tzinfo=timezone(timedelta(hours=ZONES[zone]))).astimezone(timezone.utc)
-    dt=datetime.fromisoformat(s.replace("Z","+00:00"))
+    try:
+        if m:
+            base,zone=m.group(1),m.group(2).upper()
+            dt=datetime.fromisoformat(base.replace(" ","T"))
+            if dt.tzinfo: raise ValueError("zone given twice")
+            return _in_range(dt.replace(tzinfo=timezone(timedelta(hours=ZONES[zone]))).astimezone(timezone.utc))
+        dt=datetime.fromisoformat(s.replace("Z","+00:00"))
+    except ValueError as e:
+        if "deadline year" in str(e) or "zone given twice" in str(e): raise
+        raise ValueError("invalid deadline") from None
     if dt.tzinfo is None: raise ValueError("deadline must include timezone (UTC/WIB/WITA/WIT or offset)")
-    return dt.astimezone(timezone.utc)
+    return _in_range(dt.astimezone(timezone.utc))
 
 def fmt_zones(dt_utc):
     return {z:(dt_utc+timedelta(hours=o)).strftime("%Y-%m-%d %H:%M")+f" {z}" for z,o in ZONES.items()}
@@ -130,7 +140,27 @@ def to_ics(items, now=None):
 
 def enrich(p, now=None):
     q=dict(p); dl=datetime.fromisoformat(q["deadline_utc"])
+    if dl.tzinfo is None: raise ValueError("stored deadline must include timezone")
+    _in_range(dl.astimezone(timezone.utc))
     q["zones"]=fmt_zones(dl); q["countdown"]=countdown(dl,now); q["health"]=health_score(q,now); return q
+
+def valid_stored_project(p):
+    """True only if a stored row is safe to enrich/render/export."""
+    try:
+        if not isinstance(p,dict): return False
+        if not str(p.get("id","")).strip() or not str(p.get("name","")).strip(): return False
+        if p.get("kind") not in KINDS or p.get("status") not in STATUSES: return False
+        if p.get("priority") not in PRIORITIES: return False
+        if not isinstance(p.get("tags",[]),list): return False
+        if any(not isinstance(p.get(k,""),str) for k in ("url","prize","notes","owner")): return False
+        enrich(p); return True
+    except Exception:
+        return False
+
+def partition_stored(items):
+    """Split stored rows into (valid, corrupt_count); one bad row never kills the list."""
+    valid=[p for p in items if valid_stored_project(p)]
+    return valid,len(items)-len(valid)
 
 def filter_projects(items,q="",status="",kind="",tag="",urgency="",now=None):
     out=[]

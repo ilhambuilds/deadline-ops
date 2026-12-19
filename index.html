@@ -43,10 +43,6 @@ p{font-size:16px;line-height:1.5}
 .sidebar a:hover{background:rgba(255,255,255,.12)}
 .sidebar .spacer{height:18px}
 #menuBtn{display:none;position:fixed;left:12px;top:12px;z-index:30}
-#loginModal{display:none;position:fixed;inset:0;z-index:40;background:rgba(2,6,23,.62);align-items:center;justify-content:center;padding:16px}
-#loginModal.open{display:flex}
-.loginbox{width:min(380px,100%);background:#172554;border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
-.loginbox input{width:100%;margin:8px 0}
 body{padding-left:238px}
 @media(max-width:860px){body{padding-left:0}.sidebar{padding-top:66px;transform:translateX(-115%);transition:transform .2s ease;backdrop-filter:none;-webkit-backdrop-filter:none;background:#0f172a}.sidebar.open{transform:none;box-shadow:0 18px 40px rgba(0,0,0,.4)}#menuBtn{display:block}header{margin-top:64px}}
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none}}
@@ -92,8 +88,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .sidebar a{position:relative;margin:4px 0;padding:12px 12px 12px 16px;min-height:44px;transition:background .16s ease}
 .sidebar a.active{background:rgba(56,189,248,.18)}
 .sidebar a.active:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:99px;background:var(--accent)}
-.userbox{display:flex;gap:12px;align-items:center;margin:16px 0}
-.avatar{width:40px;height:40px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;font-weight:850;background:linear-gradient(135deg,#2563eb,#e11d48);border:1px solid rgba(255,255,255,.4)}
 .empty{grid-column:1/-1;text-align:center;padding:40px 24px}
 .empty h3{margin-bottom:8px}
 .skel{pointer-events:none}.skel i{display:block;height:14px;border-radius:99px;background:rgba(255,255,255,.16);margin:12px 0}
@@ -123,14 +117,8 @@ kbd{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.16);bord
 </style></head><body><button id="menuBtn" onclick="document.querySelector('.sidebar').classList.toggle('open')" aria-label="Open menu">☰ Menu</button>
 <nav class="sidebar" aria-label="Main menu"><div class="brand"><span class="logo logo-sm" role="img" aria-label="Deadline Ops DO alarm logo"></span><span>Deadline<br>Ops</span></div>
 <a href="#top">Dashboard</a><a href="#focusPanel">Focus / Today</a><a href="#projects">Projects</a><a href="#add">Add project</a><a href="#auditPanel">Audit log</a><a href="#assistant">AI assistant</a>
-<div class="spacer"></div><div id="who"><small>Guest mode</small></div>
-<button id="loginBtn" onclick="openLogin()">Login</button> <button class="alt" id="logoutBtn" onclick="logout()" style="display:none">Logout</button>
-<p><small>Demo login only — profile stays on this device, no password is stored.</small></p></nav>
-<div id="loginModal" role="dialog" aria-modal="true"><div class="loginbox"><h2>Login</h2>
-<label>Display name<input id="loginName" placeholder="Ilham" autocomplete="name"></label>
-<label>Email<input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email"></label>
-<button onclick="doLogin()">Continue</button> <button class="alt" onclick="closeLogin()">Cancel</button>
-<p><small>No password asked or stored. This sets your local operator profile for the demo.</small></p></div></div>
+<div class="spacer"></div>
+<p><small>Single-user local system. No account, no password — data stays on this device (SQLite in server mode, browser storage in the static demo).</small></p></nav>
 <header id="top"><div><h1><span class="logo" role="img" aria-label="Deadline Ops DO alarm logo"></span><span class="title">Deadline Ops</span></h1><div class="sub">Hackathon, bounty & game-jam command center — WIB · WITA · WIT · UTC.</div><div class="tagline">Strict timezones. Zero guessing.</div></div>
 <div class="hero-actions"><button onclick="seed()">Load seed demo</button> <button class="alt" onclick="exportJSON()">Export JSON</button> <button class="alt" onclick="exportCSV()">Export CSV</button> <button class="alt" onclick="exportICS()">Export ICS</button> <button class="alt" id="notifyBtn" onclick="enableNotify()">🔔 Notifications</button> <button class="alt" onclick="openPalette()">⌘K Command palette</button></div></header>
 <div class="wrap">
@@ -165,9 +153,17 @@ kbd{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.16);bord
 <script>
 const Z={UTC:0,WIB:7,WITA:8,WIT:9};let projects=[],editing=null,api=false,auditLog=[];
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function parseDeadline(s){let m=s.trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
- if(m){d=new Date(m[1].replace(' ','T')+'Z');if(isNaN(d))throw Error('bad deadline');return new Date(d-Z[m[2].toUpperCase()]*36e5)}
- d=new Date(s);if(isNaN(d)||!/(Z|[+-]\d\d:?\d\d)$/.test(s.trim()))throw Error('deadline must include timezone');return d}
+function parseDeadline(s){let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
+ if(m){let base=m[1].replace(' ','T');d=new Date(base+'Z');
+  let c=base.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if(isNaN(d)||(c&&(d.getUTCFullYear()!=+c[1]||d.getUTCMonth()+1!=+c[2]||d.getUTCDate()!=+c[3]||d.getUTCHours()!=+c[4]||d.getUTCMinutes()!=+c[5])))throw Error('bad deadline');
+  d=new Date(d-Z[m[2].toUpperCase()]*36e5)}
+ else{d=new Date(s);if(isNaN(d)||!/(Z|[+-]\d\d:?\d\d)$/.test(String(s).trim()))throw Error('deadline must include timezone')}
+ if(d.getUTCFullYear()<2000||d.getUTCFullYear()>2100)throw Error('deadline year must be 2000-2100');
+ return d}
+function validStored(p){try{let d=new Date(p.deadline_utc);return !!(p&&p.name&&!isNaN(d)&&d.getUTCFullYear()>=2000&&d.getUTCFullYear()<=2100)}catch(e){return false}}
+function cleanStored(list){return Array.isArray(list)?list.filter(validStored):[]}
+function loadStored(){let raw=JSON.parse(localStorage.getItem('deadlineOps')||'null');return raw==null?SEED:cleanStored(raw)}
 function zones(d){return Object.entries(Z).map(([z,o])=>{let x=new Date(d.getTime()+o*36e5);return x.toISOString().slice(0,16).replace('T',' ')+' '+z}).join('<br>')}
 function cd(d){let s=Math.floor((d-Date.now())/1000),a=Math.abs(s),dd=Math.floor(a/86400),h=Math.floor(a%86400/3600),mi=Math.floor(a%3600/60),ss=a%60;
  return{label:(s<0?'-':'')+dd+'d '+[h,mi,ss].map(x=>String(x).padStart(2,'0')).join(':'),urg:s<0?'overdue':s<86400?'critical':s<259200?'soon':'ok'}}
@@ -192,10 +188,10 @@ const SEED=[
  {id:'seed3',name:'RUN Winter Jam',kind:'game-jam',status:'idea',priority:'normal',deadline_utc:parseDeadline('2027-01-12 03:00 WIB').toISOString(),url:'',prize:'$20000 pool',tags:['snow','snow-surprise','concept-pending','editor-choice'],notes:"Theme Snow Surprise is open; concept decision is Ilham's. Publish early to also enter the weekly Editor's Choice."},
  {id:'seed4',name:'HYPE CALL Cloud9 x JetBrains',kind:'hackathon',status:'submitted',priority:'high',deadline_utc:parseDeadline('2027-01-13 02:00 WIB').toISOString(),url:'https://devpost.com/software/hype-call',prize:'$6000 best',tags:['booth','game','rev190-live'],notes:'Submitted 5/5, rev190 live, trailer + workflow videos public. Watch only: winners 9 Feb 2027.'}];
 const STATIC_HOST=location.protocol=='file:'||/\.(pages\.dev|github\.io|netlify\.app|vercel\.app)$/.test(location.hostname);
-async function load(){if(STATIC_HOST){api=false;projects=JSON.parse(localStorage.getItem('deadlineOps')||'null')||SEED;auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]');render();return}
+async function load(){if(STATIC_HOST){api=false;projects=loadStored();auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]');render();return}
  try{let r=await fetch('/api/projects');if(!r.ok)throw 0;let j=await r.json();projects=j.projects;api=true;
  let a=await(await fetch('/api/audit')).json();auditLog=a.audit;$('chain').textContent=a.chain_valid?'· hash chain valid ✓':'· CHAIN BROKEN';
- }catch(e){api=false;projects=JSON.parse(localStorage.getItem('deadlineOps')||'null')||SEED;auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]')}
+ }catch(e){api=false;projects=loadStored();auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]')}
  render()}
 function persist(action,name){if(api)return load();localStorage.setItem('deadlineOps',JSON.stringify(projects));
  auditLog.unshift({ts:new Date().toISOString(),action,detail:JSON.stringify({name})});localStorage.setItem('deadlineAudit',JSON.stringify(auditLog));render()}
@@ -245,7 +241,7 @@ function editP(id){let p=projects.find(x=>x.id==id);editing=id;let f=$('form');f
  f.tags.value=(p.tags||[]).join(',');f.deadline.value=new Date(new Date(p.deadline_utc).getTime()+7*36e5).toISOString().slice(0,16).replace('T',' ')+' WIB';$('add').scrollIntoView({behavior:'smooth'});f.name.focus()}
 async function delP(id){if(!confirm('Delete project?'))return;if(api){await fetch('/api/projects/'+id,{method:'DELETE'});load()}
  else{projects=projects.filter(p=>p.id!=id);persist('delete',id)}}
-async function seed(){if(api){await fetch('/api/seed',{method:'POST'});load()}else{projects=SEED;persist('seed','demo')}}
+async function seed(){if(api){await fetch('/api/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});load()}else{projects=SEED;persist('seed','demo')}}
 function download(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 function exportJSON(){download('deadlines.json',JSON.stringify({projects},null,2),'application/json')}
 function exportCSV(){download('deadlines.csv','name,kind,status,priority,deadline,url,prize,tags,notes\n'+projects.map(p=>[p.name,p.kind,p.status,p.priority,p.deadline_utc,p.url||'',p.prize||'',(p.tags||[]).join(','),p.notes||''].map(x=>{x=String(x);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'}).join(',')).join('\n'),'text/csv')}
@@ -275,13 +271,9 @@ function maybeNotify(force){if(!('Notification' in window)||Notification.permiss
 $('imp').onchange=async e=>{let file=e.target.files[0],text=await file.text();
  if(api){let body=file.name.endsWith('.csv')?{csv:text}:JSON.parse(text);let r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok)alert((await r.json()).error);load();return}
- try{let j=JSON.parse(text);projects=(j.projects||j).map((p,i)=>({...p,id:p.id||'imp'+i,deadline_utc:p.deadline_utc||parseDeadline(p.deadline).toISOString()}));persist('import',file.name)}
+ try{let j=JSON.parse(text);projects=cleanStored((j.projects||j).map((p,i)=>({...p,id:p.id||'imp'+i,deadline_utc:p.deadline_utc?parseDeadline(p.deadline_utc).toISOString():parseDeadline(p.deadline).toISOString()})));persist('import',file.name)}
  catch(err){alert('Static demo imports JSON; run server.py for CSV import')}};
 
-function openLogin(){$('loginModal').classList.add('open');$('loginName').focus()}
-function closeLogin(){$('loginModal').classList.remove('open')}
-function doLogin(){let n=$('loginName').value.trim()||'Operator',e=$('loginEmail').value.trim();localStorage.setItem('deadlineOpsUser',JSON.stringify({name:n,email:e}));closeLogin();paintUser()}
-function logout(){localStorage.removeItem('deadlineOpsUser');paintUser()}
 
 function aiInsights(){let now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
  let next=sorted.find(p=>new Date(p.deadline_utc)>now),over=sorted.filter(p=>new Date(p.deadline_utc)<=now&&!['won','lost','archived'].includes(p.status));
@@ -310,13 +302,10 @@ function askAI(){let q=$('ask').value.toLowerCase(),now=Date.now(),sorted=[...pr
  else if(/summary|ringkas|status/.test(q))a=aiInsights().join(' ').replace(/<[^>]+>/g,'');
  else a='I am a local rule-based assistant, not an LLM. Try: next deadline, critical, overdue, submitted, or summary.';
  $('answer').textContent=a}
-function paintUser(){let u=null;try{u=JSON.parse(localStorage.getItem('deadlineOpsUser'))}catch(e){}
- $('who').innerHTML=u?'<div class="userbox"><span class="avatar" aria-hidden="true">'+esc(u.name.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()||'OP')+'</span><span><b>'+esc(u.name)+'</b><br><small>'+esc(u.email||'local operator')+'</small></span></div>':'<div class="userbox"><span class="avatar" aria-hidden="true">G</span><span><b>Guest</b><br><small>local demo profile</small></span></div>';
- $('loginBtn').style.display=u?'none':'';$('logoutBtn').style.display=u?'':'none'}
 function paintNav(){let h=location.hash||'#top';document.querySelectorAll('.sidebar a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==h))}
 document.addEventListener('click',e=>{let a=e.target.closest('.sidebar a');if(a){document.querySelector('.sidebar').classList.remove('open');setTimeout(paintNav,0)}});
 addEventListener('hashchange',paintNav);paintNav();
-paintUser();
+localStorage.removeItem('deadlineOpsUser');
 function tick(){if(document.hidden)return;document.querySelectorAll('.count[data-deadline]').forEach(el=>{let c=cd(new Date(el.dataset.deadline));if(el.textContent!==c.label)el.textContent=c.label;let cls='count '+c.urg;if(el.className!==cls)el.className=cls})}
 if('serviceWorker' in navigator&&(location.pathname=='/'||location.pathname.endsWith('/index.html')))
  navigator.serviceWorker.register('/sw.js').catch(()=>{});

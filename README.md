@@ -9,7 +9,7 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-![Deadline Ops dashboard](docs/deadline-ops-inter-desktop.png)
+![Deadline Ops dashboard](docs/deadline-ops-no-login-desktop.png)
 
 ![Command palette](docs/deadline-ops-palette-desktop.png)
 
@@ -29,7 +29,7 @@ five real projects. The same `index.html` also works as a static live demo
 python3 -m unittest discover -s tests
 ```
 
-83 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+97 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -38,8 +38,9 @@ ICS export escaping, PWA root-scope service worker, UI guards
 (self-hosted Inter variable font, no Google Fonts request, mobile blur off,
 focus/empty/skeleton states),
 command-palette search, the three templates, Focus/Today bucketing and
-urgency sort, and seed-data liveness (notes/tags on every entry,
-Code Olympics primary).
+urgency sort, seed-data liveness (notes/tags on every entry,
+Code Olympics primary), and hardening regressions (out-of-range years,
+corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
 
 ## What it does
 
@@ -69,9 +70,8 @@ Code Olympics primary).
 - **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole chain
 - **Stats API**: totals by status/kind/urgency, next deadline
 - **Seed demo** with real projects, idempotent
-- **Sidebar + local login menu**: dashboard / projects / add / audit / AI
-  sections; the login is a local demo profile stored in the browser, with
-  no password and no server account
+- **Sidebar**: dashboard / focus / projects / add / audit / AI sections.
+  Single-user local system — no account, no password, nothing to log into
 - **AI assistant (local, rule-based)**: answers next-deadline, critical,
   overdue, submitted and summary questions from your own project data on
   this device — no API key, nothing sent anywhere, and honestly not an LLM
@@ -79,7 +79,7 @@ Code Olympics primary).
   black-blue-red gradient, Inter variable typography self-hosted from
   `fonts/` (48 KB woff2, OFL-1.1, cached by the service worker so the PWA
   stays offline-friendly with no Google Fonts request), 8px spacing, semantic status badges,
-  active sidebar indicator, avatar user box, skeleton and empty states,
+  active sidebar indicator, skeleton and empty states,
   visible focus rings, monospace countdowns, static gradient title, and
   the connected D+O alarm logo (`logo.webp`, with `favicon.png` for the browser icon). Backdrop
   blur is disabled on mobile so phones do not pay for the glass effect
@@ -105,7 +105,7 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              mirrored in JS (seed, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 83 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 97 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
@@ -142,16 +142,25 @@ Complete means the whole loop works: create → countdown → focus → export
 ## Decisions & honest limits
 
 - Fixed UTC offsets for WIB/WITA/WIT (Indonesia has no DST) — exact, no tz database needed.
-- Single-user local system (binds 127.0.0.1 only); the login menu is a
-  local demo profile in the browser, not server authentication, and the
-  AI assistant is fixed local rules, not an LLM.
+- Single-user local system (binds 127.0.0.1 only), no account or password;
+  the AI assistant is fixed local rules, not an LLM.
+- Deadlines must land in years 2000-2100; out-of-range input is refused
+  before anything is stored, and a corrupt stored row is skipped and
+  reported (`corrupt_skipped`) instead of breaking the whole list.
+- Writes require `Content-Type: application/json` and a local Host with a
+  same-origin Origin/Referer when present (CSRF / DNS-rebinding guard);
+  client input errors are 400, unexpected failures are a generic 500.
 - Audit hash is tamper-evidence, not a signature.
 - Static demo mode stores data in the browser; server mode is authoritative.
 
 ## AI use
 
 Built with **Muse** (AI agent) directed and playtested by Ilham, inside the
-Code Olympics window, with **Grok** as a parallel idea source (see below). The Cards/Table/Timeline views, health score, conflict
+Code Olympics window, with **Grok** as a parallel idea source (see below)
+and a **Claude** review pass that reproduced two real bugs (an out-of-range
+deadline year poisoning the stored list, and missing CSRF guards); both are
+fixed here with regression tests, and the fake demo login Claude flagged as
+filler was removed rather than defended. The Cards/Table/Timeline views, health score, conflict
 detector, ICS export, browser notifications and PWA ideas were suggested by
 Grok in a parallel draft Ilham requested; they were re-implemented here on the
 stdlib codebase with their own tests rather than copied, because that draft
