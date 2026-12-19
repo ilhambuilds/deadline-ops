@@ -9,10 +9,12 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-**Server-mode demo video:** https://youtu.be/6RS5WuBJEbM
-(85 seconds, real captures of the local server: API + SQLite, strict timezone
-refusal, announcement parser, calendar, reminders, track tools, hash-chained
-audit log, 208 tests and measured crash-recovery soak evidence)
+**Server-mode demo video:** https://youtu.be/fW_CkUvYark
+(170 seconds, live full-screen recording of the local server with narration:
+create and save a project, countdown in WIB/WITA/WIT/UTC, announcement
+parser, calendar, reminders, templates, track tools, local assistant,
+command palette, hash-chained audit log, Timeline/Table and export, all
+from the same live API + SQLite data)
 
 ![Deadline Ops dashboard page](docs/deadline-ops-separate-pages-desktop.png)
 
