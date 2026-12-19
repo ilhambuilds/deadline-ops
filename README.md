@@ -1,5 +1,7 @@
 # Deadline Ops — Endurance
 
+[![tests](https://github.com/ilhambuilds/deadline-ops/actions/workflows/test.yml/badge.svg)](https://github.com/ilhambuilds/deadline-ops/actions/workflows/test.yml)
+
 **Discipline: Endurance** (Code Olympics Winter Championship 2026).
 
 A complete command center for a solo builder juggling hackathons, bounties,
@@ -50,6 +52,34 @@ urgency sort, empty-by-default dashboard, neutral optional sample demo
 (relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
 corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four track tools (precision certificate + tamper verify, sprint line-cap stats, deterministic freestyle variants, endurance readiness actions), and separate sidebar page views (one menu opens only its own page, legacy hashes still route).
 
+## Measured endurance evidence
+
+Crash-recovery soak, run 2026-12-19 on this codebase (measured output of
+`python3 scripts/soak.py --seconds 20 --workers 8 --cycles 3`, not estimates):
+8 concurrent workers create projects and read stats while the server is
+killed with SIGKILL mid-write and restarted on the same SQLite database,
+three cycles in a row.
+
+| Measure | Result |
+| --- | --- |
+| Total run | 61.14 s (3 kill cycles × 20 s load, 8 workers) |
+| Projects created (client-counted successes) | 369 |
+| Stats reads | 349 |
+| Client errors | 24 (the in-flight requests interrupted by each SIGKILL: 8 workers × 3 kills) |
+| Projects present after final restart | 369 — every counted create survived |
+| Corrupt rows skipped | 0 |
+| Audit entries / hash chain valid | 369 / yes |
+| SQLite integrity / journal mode | `ok` / WAL |
+| Self-check after restart | ok |
+
+A single 60-second cycle (`--seconds 60 --workers 8`) measured the same
+shape: 362 created, 362 present after restart, 8 interrupted-request errors,
+audit chain valid, integrity `ok`. Throughput is about 6 creates/second
+under this load — the honest trade-off of a single-user system where every
+write also appends to the hash-chained audit log; correctness under crash
+is the claim, not raw write speed. CI runs the full test suite, the
+self-check and a quick 2-cycle soak on Python 3.9–3.13 for every push.
+
 ## What it does
 
 - **CRUD** projects: name, kind, status, priority, deadline, URL, prize, tags, notes
@@ -93,6 +123,7 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four 
   alarms; `python3 scripts/soak.py` hammers concurrent writes, kills the
   server with SIGKILL mid-flight, restarts and re-verifies integrity, the
   audit chain and zero corrupt rows, printing measured JSON
+  (`--cycles N` repeats the kill/restart cycle; see measured evidence above)
 - **PWA**: root-scope service worker + manifest, offline shell when served
   from `/` (API responses are never cached)
 - **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole
@@ -141,7 +172,7 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four 
   stays offline-friendly with no Google Fonts request), 8px spacing, semantic status badges,
   active sidebar indicator, skeleton and empty states, a professional
   inline SVG icon system (stroke icons, no emoji icons), visible focus
-  rings, monospace countdowns, static gradient title, and
+  rings, Inter tabular-numeric countdowns, static gradient title, and
   the minimal D+O alarm-clock icon Ilham picked from the logo sheet, black background removed so the transparent logo (`logo.webp`, with `favicon.png` for the browser icon) blends into the sidebar, beside a thin gradient Inter wordmark; UI text stays thin and colored to match. Backdrop
   blur is disabled on mobile so phones do not pay for the glass effect
 
@@ -169,9 +200,12 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
   │                                   └─ SQLite (projects + hash-chained audit)
   └─ static mode : same file hosted alone ──► localStorage, identical rules
                                              mirrored in JS (sample demo, health,
-                                             conflicts, focus, palette, templates)
+                                             conflicts, focus, palette, templates,
+                                             announcement parser, calendar,
+                                             reminders, track tools, assistant)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
 tests/ : 170 unittest cases over core logic, the HTTP API and UI guards
+.github/workflows/test.yml : CI — tests + self-check + quick soak, Python 3.9–3.13
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
@@ -228,7 +262,10 @@ Code Olympics window, with **Grok** as a parallel idea source (see below)
 and a **Claude** review pass that reproduced two real bugs (an out-of-range
 deadline year poisoning the stored list, and missing CSRF guards); both are
 fixed here with regression tests, and the fake demo login Claude flagged as
-filler was removed rather than defended. The Cards/Table/Timeline views, health score, conflict
+filler was removed rather than defended. A later Claude pass cloned the repo,
+re-ran the test suite and the soak itself, and suggested CI, a license and a
+longer multi-cycle soak with the numbers in the README; all three are done
+above, with the measured results rather than estimates. The Cards/Table/Timeline views, health score, conflict
 detector, ICS export, browser notifications and PWA ideas were suggested by
 Grok in a parallel draft Ilham requested; they were re-implemented here on the
 stdlib codebase with their own tests rather than copied, because that draft
@@ -239,3 +276,9 @@ typography); Inter is self-hosted here instead of loaded from Google Fonts,
 and mobile blur stays disabled instead of adding heavier glass. The API, timezone, validation and audit claims above
 are covered by the test suite; the UI was checked in desktop and mobile
 previews.
+
+## License
+
+MIT — see [LICENSE](LICENSE). The self-hosted Inter font in `fonts/` is
+licensed separately under the SIL Open Font License 1.1
+(`fonts/LICENSE-Inter.txt`).

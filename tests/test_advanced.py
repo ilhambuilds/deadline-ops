@@ -84,11 +84,13 @@ class SelfcheckSoak(unittest.TestCase):
         self.assertEqual(out.returncode,0,out.stderr)
         self.assertTrue(json.loads(out.stdout)["ok"])
     def test_soak_quick_crash_recovery(self):
-        out=subprocess.run([sys.executable,"scripts/soak.py","--quick","--port","18779"],cwd=ROOT,
+        out=subprocess.run([sys.executable,"scripts/soak.py","--quick","--cycles","2","--port","18779"],cwd=ROOT,
                            capture_output=True,text=True,timeout=60)
         self.assertEqual(out.returncode,0,out.stdout+out.stderr)
         r=json.loads(out.stdout)
         self.assertTrue(r["ok"]); self.assertGreater(r["created"],0)
+        self.assertEqual(r["cycles"],2); self.assertEqual(r["kills"],2)
+        self.assertEqual(r["created"],r["projects_after_restart"])
         self.assertEqual(r["sqlite_integrity"],"ok"); self.assertTrue(r["audit_chain_valid"])
 
 class AdvancedUi(unittest.TestCase):
