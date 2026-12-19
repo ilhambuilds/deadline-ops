@@ -145,17 +145,21 @@ def conflicts(items, window_hours=48, now=None, limit=None):
     return out
 
 def conflict_count(items, window_hours=48, now=None):
-    """Exact conflict-pair count, O(1) memory (no pair dicts built)."""
+    """Exact conflict-pair count via sliding window: O(n log n), no pair dicts.
+
+    Dense data (20k same-day deadlines) must not turn /api/stats into an
+    O(n^2) CPU/memory sink; the pair list itself is capped by conflicts().
+    """
+    import bisect
     now=now or datetime.now(timezone.utc)
-    open_items=sorted([p for p in items if p.get("status") in ACTIONABLE_STATUSES],
-                      key=lambda x:x["deadline_utc"])
-    total=0
-    for i,a in enumerate(open_items):
-        da=datetime.fromisoformat(a["deadline_utc"])
-        for b in open_items[i+1:]:
-            db=datetime.fromisoformat(b["deadline_utc"])
-            if (db-da).total_seconds()/3600>window_hours: break
-            if db>=now: total+=1
+    stamps=sorted(datetime.fromisoformat(p["deadline_utc"]).timestamp()
+                  for p in items if p.get("status") in ACTIONABLE_STATUSES)
+    window=window_hours*3600; now_ts=now.timestamp(); total=0
+    first_future=bisect.bisect_left(stamps,now_ts)
+    for i,da in enumerate(stamps):
+        hi=bisect.bisect_right(stamps,da+window)
+        lo=max(i+1,first_future)
+        if hi>lo: total+=hi-lo
     return total
 
 def _ics_escape(v):

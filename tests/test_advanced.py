@@ -90,7 +90,9 @@ class SelfcheckSoak(unittest.TestCase):
         r=json.loads(out.stdout)
         self.assertTrue(r["ok"]); self.assertGreater(r["created"],0)
         self.assertEqual(r["cycles"],2); self.assertEqual(r["kills"],2)
-        self.assertEqual(r["created"],r["projects_after_restart"])
+        # >= : a create can commit server-side while its response is lost
+        # to the SIGKILL, so survivors may exceed client-counted successes.
+        self.assertGreaterEqual(r["projects_after_restart"],r["created"])
         self.assertEqual(r["sqlite_integrity"],"ok"); self.assertTrue(r["audit_chain_valid"])
 
 class AdvancedUi(unittest.TestCase):
