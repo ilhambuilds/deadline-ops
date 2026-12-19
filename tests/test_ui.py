@@ -43,7 +43,7 @@ class UiPolish(unittest.TestCase):
  def test_mockup_typography_inter_no_mono_ui(self):
   for x in ["Mockup typography",".hero h1{font-weight:700",".sidebar a{font-weight:500",".badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}",".count{font-family:var(--font);font-weight:700","-webkit-font-smoothing:antialiased"]:
    self.assertIn(x,HTML)
-  self.assertIn("deadline-ops-v7",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
+  self.assertIn("deadline-ops-v8",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
 
  def test_mockup_background_and_font_scale(self):
   for x in ["Mockup background and font","background:radial-gradient(720px 340px at 31% 7%","rgba(145,6,28,.72)","linear-gradient(180deg,#00030f","body{font-size:14px",".hero h1{font-size:clamp(38px,3.4vw,46px);font-weight:680",".sidebar a{display:flex;width:100%;font-size:14px;font-weight:450"]:
@@ -55,5 +55,12 @@ class CleanDashboardUi(unittest.TestCase):
    self.assertIn(x,HTML)
   for bad in ["Duewise","Free Plan","Upgrade to Pro","Alex Morgan"]:
    self.assertNotIn(bad,HTML)
+
+ def test_minimal_icon_thin_wordmark(self):
+  root=pathlib.Path(__file__).parent.parent
+  self.assertTrue((root/"logo.webp").exists());self.assertTrue((root/"favicon.png").exists())
+  for x in ["Thin wordmark",".sidebar .brand{font-weight:300",".brandtext{font-weight:300}","body,button,input,select,textarea{font-weight:350}","Deadline Ops minimal icon logo"]:
+   self.assertIn(x,HTML)
+  self.assertIn("deadline-ops-v8",(root/"sw.js").read_text())
 
 if __name__=="__main__":unittest.main()

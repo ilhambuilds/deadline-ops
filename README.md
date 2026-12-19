@@ -9,9 +9,9 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-![Deadline Ops empty dashboard](docs/deadline-ops-advanced-desktop.png)
+![Deadline Ops empty dashboard](docs/deadline-ops-thin-logo-desktop.png)
 
-![Deadline Ops clean mobile dashboard](docs/deadline-ops-advanced-mobile.png)
+![Deadline Ops clean mobile dashboard](docs/deadline-ops-thin-logo-mobile.png)
 
 ## Run (one command)
 
@@ -32,7 +32,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-126 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+127 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -108,7 +108,7 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
   active sidebar indicator, skeleton and empty states, a professional
   inline SVG icon system (stroke icons, no emoji icons), visible focus
   rings, monospace countdowns, static gradient title, and
-  the connected D+O alarm logo (`logo.webp`, with `favicon.png` for the browser icon). Backdrop
+  the minimal D+O alarm-clock icon Ilham picked from the logo sheet (`logo.webp`, with `favicon.png` for the browser icon) beside a thin Inter wordmark. Backdrop
   blur is disabled on mobile so phones do not pay for the glass effect
 
 ## API
@@ -134,7 +134,7 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              mirrored in JS (sample demo, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 126 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 127 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
