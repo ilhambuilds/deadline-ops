@@ -4,7 +4,7 @@ import argparse, json, os, sqlite3, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
-from app_core import validate_project, filter_projects, to_csv, from_csv, audit_hash, SEED, enrich
+from app_core import validate_project, filter_projects, to_csv, from_csv, audit_hash, SEED, enrich, conflicts, to_ics, TEMPLATES, apply_template, focus_strip, palette_search
 
 DB=os.environ.get("DEADLINE_OPS_DB","deadline_ops.db")
 def db():
@@ -38,9 +38,17 @@ class H(BaseHTTPRequestHandler):
         u=urlparse(self.path); q={k:v[0] for k,v in parse_qs(u.query).items()}
         c=db()
         try:
-            if u.path in ("/","/index.html"):
-                b=open(os.path.join(os.path.dirname(__file__),"index.html"),"rb").read()
-                self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
+            STATIC={"/":"index.html","/index.html":"index.html","/sw.js":"sw.js",
+                    "/manifest.webmanifest":"manifest.webmanifest","/logo.webp":"logo.webp","/favicon.png":"favicon.png",
+                    "/fonts/inter-latin-wght-normal.woff2":"fonts/inter-latin-wght-normal.woff2"}
+            TYPES={"index.html":"text/html; charset=utf-8","sw.js":"text/javascript",
+                   "manifest.webmanifest":"application/manifest+json","logo.webp":"image/webp","favicon.png":"image/png",
+                   "fonts/inter-latin-wght-normal.woff2":"font/woff2"}
+            if u.path in STATIC:
+                fn=STATIC[u.path]; b=open(os.path.join(os.path.dirname(__file__),fn),"rb").read()
+                self.send_response(200); self.send_header("Content-Type",TYPES[fn])
+                if fn=="sw.js": self.send_header("Service-Worker-Allowed","/")
+                self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
             if u.path=="/api/projects":
                 items=filter_projects(all_projects(c),q.get("q",""),q.get("status",""),q.get("kind",""),q.get("tag",""),q.get("urgency",""))
                 return self.send_json({"projects":items,"count":len(items)})
@@ -49,6 +57,8 @@ class H(BaseHTTPRequestHandler):
                 by=lambda k:{x:sum(1 for i in items if i[k]==x) for x in sorted({i[k] for i in items})}
                 return self.send_json({"total":len(items),"by_status":by("status"),"by_kind":by("kind"),
                     "urgency":{x:sum(1 for i in items if i["countdown"]["urgency"]==x) for x in ["overdue","critical","soon","ok"]},
+                    "conflicts":conflicts(all_projects(c)),"focus":focus_strip(all_projects(c)),
+                    "avg_health":round(sum(i["health"] for i in items)/len(items)) if items else None,
                     "next":min(items,key=lambda i:i["deadline_utc"],default=None)})
             if u.path=="/api/audit":
                 rows=[dict(r) for r in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 200")]
@@ -66,6 +76,18 @@ class H(BaseHTTPRequestHandler):
                 b=to_csv(all_projects(c)).encode(); self.send_response(200)
                 self.send_header("Content-Type","text/csv"); self.send_header("Content-Disposition","attachment; filename=deadlines.csv")
                 self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
+            if u.path=="/api/export.ics":
+                b=to_ics(all_projects(c)).encode(); self.send_response(200)
+                self.send_header("Content-Type","text/calendar"); self.send_header("Content-Disposition","attachment; filename=deadlines.ics")
+                self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
+            if u.path=="/api/focus":
+                items=focus_strip(all_projects(c))
+                return self.send_json({"focus":items,"count":len(items),
+                    "due_24h":sum(1 for i in items if i["bucket"] in ("overdue","due-24h"))})
+            if u.path=="/api/templates":
+                return self.send_json({"templates":[{"key":k,**{x:t[x] for x in ("label","kind","status","priority","offset_hours","tags")}} for k,t in TEMPLATES.items()]})
+            if u.path=="/api/palette":
+                return self.send_json(palette_search(all_projects(c),q.get("q","")))
             if u.path=="/api/health": return self.send_json({"ok":True,"service":"deadline-ops"})
             return self.send_json({"error":"not found"},404)
         except Exception as e: return self.send_json({"error":str(e)},400)
@@ -84,6 +106,10 @@ class H(BaseHTTPRequestHandler):
                 if len(items)>1000: raise ValueError("max 1000")
                 for p in items: p["id"]=uuid.uuid4().hex[:12]; save(c,p)
                 audit(c,"import","",{"count":len(items)}); c.commit(); return self.send_json({"imported":len(items)})
+            if u.path.startswith("/api/templates/"):
+                key=u.path.rsplit("/",1)[-1]; name=(json.loads(raw or b"{}") or {}).get("name","")
+                p=validate_project(apply_template(key,name=str(name)[:120])); p["id"]=uuid.uuid4().hex[:12]; save(c,p)
+                audit(c,"template",p["id"],{"template":key,"name":p["name"]}); c.commit(); return self.send_json(enrich(p),201)
             if u.path=="/api/projects":
                 p=validate_project(json.loads(raw)); p["id"]=uuid.uuid4().hex[:12]; save(c,p)
                 audit(c,"create",p["id"],{"name":p["name"]}); c.commit(); return self.send_json(enrich(p),201)

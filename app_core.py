@@ -71,9 +71,66 @@ def validate_project(p, partial=False):
     elif not partial: out["tags"]=[]
     return out
 
+OPEN_STATUSES={"idea","registered","building","submitted","judging"}
+def health_score(p, now=None):
+    """Transparent 0-100 score: time pressure + readiness gaps. Not a prediction."""
+    now=now or datetime.now(timezone.utc)
+    if p.get("status")=="won": return 100
+    if p.get("status") in ("lost","archived"): return 50
+    dl=datetime.fromisoformat(p["deadline_utc"]); hrs=(dl-now).total_seconds()/3600
+    score=100
+    if hrs<0: score-=45
+    elif hrs<24: score-=25
+    elif hrs<72: score-=10
+    if p.get("priority")=="critical" and p.get("status")!="submitted": score-=10
+    if p.get("status")=="idea": score-=10
+    if not p.get("url"): score-=5
+    if not p.get("notes"): score-=5
+    if not p.get("tags"): score-=5
+    return max(0,min(100,score))
+
+def conflicts(items, window_hours=48, now=None):
+    """Pairs of open projects whose deadlines land within window_hours."""
+    now=now or datetime.now(timezone.utc)
+    open_items=sorted([p for p in items if p.get("status") in OPEN_STATUSES],
+                      key=lambda x:x["deadline_utc"])
+    out=[]
+    for i,a in enumerate(open_items):
+        da=datetime.fromisoformat(a["deadline_utc"])
+        for b in open_items[i+1:]:
+            db=datetime.fromisoformat(b["deadline_utc"])
+            gap=(db-da).total_seconds()/3600
+            if gap>window_hours: break
+            if db>=now:
+                focus=a if da<db or health_score(a,now)<=health_score(b,now) else b
+                out.append({"a":a["name"],"b":b["name"],"hours_apart":round(gap,1),
+                            "a_deadline":a["deadline_utc"],"b_deadline":b["deadline_utc"],
+                            "focus":focus["name"],
+                            "focus_reason":"earlier deadline; lower health breaks ties"})
+    return out
+
+def _ics_escape(v):
+    return str(v or "").replace("\\","\\\\").replace(";","\\;").replace(",","\\,").replace("\r\n","\\n").replace("\n","\\n")
+
+def to_ics(items, now=None):
+    now=now or datetime.now(timezone.utc)
+    stamp=now.strftime("%Y%m%dT%H%M%SZ")
+    lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Deadline Ops//Endurance//EN","CALSCALE:GREGORIAN"]
+    for p in sorted(items,key=lambda x:x["deadline_utc"]):
+        dl=datetime.fromisoformat(p["deadline_utc"])
+        lines+=["BEGIN:VEVENT",f"UID:{_ics_escape(p.get('id') or p['name'])}@deadline-ops",
+                f"DTSTAMP:{stamp}",f"DTSTART:{dl.strftime('%Y%m%dT%H%M%SZ')}",
+                f"SUMMARY:{_ics_escape(p['name'])}",
+                "DESCRIPTION:"+_ics_escape(f"{p.get('kind','')} · {p.get('status','')} · {p.get('prize','')} · {p.get('notes','')}")]
+        if str(p.get("url","")).lower().startswith(("https://","http://")):
+            lines.append(f"URL:{p['url']}")
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(lines)+"\r\n"
+
 def enrich(p, now=None):
     q=dict(p); dl=datetime.fromisoformat(q["deadline_utc"])
-    q["zones"]=fmt_zones(dl); q["countdown"]=countdown(dl,now); return q
+    q["zones"]=fmt_zones(dl); q["countdown"]=countdown(dl,now); q["health"]=health_score(q,now); return q
 
 def filter_projects(items,q="",status="",kind="",tag="",urgency="",now=None):
     out=[]
@@ -87,10 +144,14 @@ def filter_projects(items,q="",status="",kind="",tag="",urgency="",now=None):
         out.append(e)
     return sorted(out,key=lambda x:x["deadline_utc"])
 
+def _csv_safe(v):
+    v=str(v or "")
+    return "'"+v if v and v[:1] in "=+-@\t\r" else v
+
 def to_csv(items):
     buf=io.StringIO(); w=csv.writer(buf)
     w.writerow(["name","kind","status","priority","deadline","url","prize","tags","notes"])
-    for p in items: w.writerow([("'"+p["name"] if p["name"][:1] in "=+-@" else p["name"]),p["kind"],p["status"],p["priority"],p["deadline_utc"],p.get("url",""),p.get("prize",""),",".join(p.get("tags",[])),p.get("notes","")])
+    for p in items: w.writerow([_csv_safe(x) for x in [p["name"],p["kind"],p["status"],p["priority"],p["deadline_utc"],p.get("url",""),p.get("prize",""),",".join(p.get("tags",[])),p.get("notes","")]])
     return buf.getvalue()
 
 def from_csv(text):
@@ -102,10 +163,83 @@ def from_csv(text):
 def audit_hash(prev,entry):
     return hashlib.sha256((prev+json.dumps(entry,sort_keys=True)).encode()).hexdigest()
 
+# --- Templates (Grok-suggested, re-implemented on stdlib core) ---
+TEMPLATES={
+ "hackathon-72h":{"label":"Hackathon 72h","kind":"hackathon","status":"building","priority":"high",
+  "offset_hours":72,"tags":["hackathon","72h","submit-early"],
+  "notes":"72h sprint: hour 0-2 scope + repo, day 1 core loop, day 2 polish + demo video, final 6h submit buffer. Submit early, never at the buzzer."},
+ "bounty":{"label":"Bounty","kind":"bounty","status":"registered","priority":"normal",
+  "offset_hours":168,"tags":["bounty","proof","scope-check"],
+  "notes":"Read scope twice, test only in-scope targets, save proof (screenshots, request/response), write the report before the deadline rush."},
+ "game-jam":{"label":"Game Jam","kind":"game-jam","status":"building","priority":"high",
+  "offset_hours":48,"tags":["game-jam","playable-first","theme"],
+  "notes":"Playable loop first, theme twist second, juice last. Export a web build early and playtest on a real phone before final upload."},
+}
+
+def apply_template(key, now=None, name=""):
+    """Build a validate-ready project dict from a template; deadline = now + offset (UTC, explicit)."""
+    if key not in TEMPLATES: raise ValueError(f"template must be one of {sorted(TEMPLATES)}")
+    t=TEMPLATES[key]; now=now or datetime.now(timezone.utc)
+    dl=(now+timedelta(hours=t["offset_hours"])).astimezone(timezone.utc)
+    return {"name":(name or t["label"]+" — new entry")[:120],"kind":t["kind"],"status":t["status"],
+            "priority":t["priority"],"deadline":dl.isoformat(),"url":"","prize":"",
+            "tags":list(t["tags"]),"notes":t["notes"],"template":key}
+
+PRIORITY_WEIGHT={"critical":0,"high":1,"normal":2,"low":3}
+def focus_strip(items, now=None, window_hours=48):
+    """Open projects overdue or due within window_hours, most urgent first.
+
+    Sort: overdue before upcoming, then hours-to-deadline ascending, then
+    priority weight, then lowest health. Each entry is enriched + bucket/hours.
+    """
+    now=now or datetime.now(timezone.utc); out=[]
+    for p in items:
+        if p.get("status") not in OPEN_STATUSES: continue
+        dl=datetime.fromisoformat(p["deadline_utc"]); hrs=(dl-now).total_seconds()/3600
+        if hrs>window_hours: continue
+        e=enrich(p,now); e["hours_left"]=round(hrs,1)
+        e["bucket"]="overdue" if hrs<0 else "due-24h" if hrs<24 else "due-48h"
+        out.append(e)
+    return sorted(out,key=lambda e:(0 if e["hours_left"]<0 else 1, e["hours_left"],
+                                    PRIORITY_WEIGHT.get(e.get("priority"),2), e["health"]))
+
+PALETTE_ACTIONS=[
+ {"id":"add","label":"Add project","hint":"new deadline entry","keywords":"add new create project tambah"},
+ {"id":"seed","label":"Load seed demo","hint":"five real projects","keywords":"seed demo sample contoh"},
+ {"id":"template:hackathon-72h","label":"Template: Hackathon 72h","hint":"deadline = now + 72h","keywords":"template hackathon 72 sprint"},
+ {"id":"template:bounty","label":"Template: Bounty","hint":"deadline = now + 7d","keywords":"template bounty bug hunt"},
+ {"id":"template:game-jam","label":"Template: Game Jam","hint":"deadline = now + 48h","keywords":"template game jam"},
+ {"id":"view:cards","label":"View: Cards","hint":"card grid","keywords":"view cards kartu"},
+ {"id":"view:table","label":"View: Table","hint":"dense table","keywords":"view table tabel"},
+ {"id":"view:timeline","label":"View: Timeline","hint":"chronological","keywords":"view timeline linimasa"},
+ {"id":"focus","label":"Go to Focus / Today","hint":"due under 48h","keywords":"focus today urgent fokus hari ini"},
+ {"id":"export:json","label":"Export JSON","hint":"download","keywords":"export json download unduh"},
+ {"id":"export:csv","label":"Export CSV","hint":"download","keywords":"export csv spreadsheet"},
+ {"id":"export:ics","label":"Export ICS calendar","hint":"download","keywords":"export ics calendar kalender"},
+ {"id":"notify","label":"Enable notifications","hint":"critical under 24h","keywords":"notification notify bell notifikasi"},
+ {"id":"assistant","label":"Ask AI assistant","hint":"local rule-based","keywords":"ai assistant ask tanya"},
+ {"id":"audit","label":"Go to audit log","hint":"hash chain","keywords":"audit log chain riwayat"},
+]
+
+def palette_search(items, query=""):
+    """Command-palette results: matching actions first, then matching projects."""
+    q=(query or "").strip().lower(); tokens=q.split()
+    def hit(text): return all(t in text.lower() for t in tokens)
+    actions=[dict(a) for a in PALETTE_ACTIONS if not q or hit(a["label"]+" "+a["hint"]+" "+a["keywords"])]
+    projects=[]
+    for p in sorted(items,key=lambda x:x["deadline_utc"]):
+        hay=" ".join([p.get("name",""),p.get("kind",""),p.get("status",""),p.get("priority",""),
+                      " ".join(p.get("tags",[])),p.get("notes","")])
+        if not q or hit(hay):
+            e=enrich(p); projects.append({"id":"project:"+str(p.get("id","")),"label":p["name"],
+                "hint":f"{p.get('status','')} · {e['countdown']['label']} · health {e['health']}",
+                "project_id":p.get("id","")})
+    return {"actions":actions,"projects":projects}
+
 SEED=[
- {"name":"Code Olympics Winter 2026","kind":"hackathon","status":"building","priority":"critical","deadline":"2026-12-22 01:00 WIB","url":"https://codeolympics.com/winter-2026/brief/","prize":"$300 lane gold","tags":["precision","endurance"],"notes":"lane chosen at submit"},
- {"name":"HYPE CALL Cloud9 x JetBrains","kind":"hackathon","status":"submitted","priority":"high","deadline":"2027-01-13 02:00 WIB","url":"https://devpost.com/software/hype-call","prize":"$6000 best","tags":["booth","game"],"notes":"rev190 live"},
- {"name":"Codegeist Context Brief","kind":"hackathon","status":"building","priority":"high","deadline":"2026-12-23 03:00 WIB","url":"","prize":"","tags":["jira"],"notes":"submit pending"},
- {"name":"Sentry Agent Tracing","kind":"hackathon","status":"building","priority":"normal","deadline":"2026-12-28 15:59 WIB","url":"","prize":"$1000","tags":["agent"],"notes":"dashboard screenshot pending"},
- {"name":"RUN Winter Jam","kind":"game-jam","status":"idea","priority":"normal","deadline":"2027-01-12 03:00 WIB","url":"","prize":"$20000 pool","tags":["snow"],"notes":"concept decision pending"},
+ {"name":"Code Olympics Winter 2026","kind":"hackathon","status":"building","priority":"critical","deadline":"2026-12-22 01:00 WIB","url":"https://codeolympics.com/winter-2026/brief/","prize":"$300 lane gold","tags":["endurance","primary","submit-form-pending"],"notes":"PRIMARY: Deadline Ops (Endurance) built inside the 72h window. Next: keep the public repo and live demo current, resubmit final before 22 Dec 01:00 WIB."},
+ {"name":"Codegeist Context Brief","kind":"hackathon","status":"building","priority":"high","deadline":"2026-12-23 03:00 WIB","url":"","prize":"","tags":["jira","mcp","devpost-pending"],"notes":"App deployed, MCP evidence + demo video done. Blocker: judge link and Devpost submit still unconfirmed — confirm before 23 Dec 03:00 WIB."},
+ {"name":"Sentry Agent Tracing","kind":"hackathon","status":"building","priority":"normal","deadline":"2026-12-28 15:59 WIB","url":"","prize":"$1000","tags":["agent","tracing","dev-post"],"notes":"Instrumentation and trace replay done. Next: dashboard screenshot, then publish the DEV post."},
+ {"name":"RUN Winter Jam","kind":"game-jam","status":"idea","priority":"normal","deadline":"2027-01-12 03:00 WIB","url":"","prize":"$20000 pool","tags":["snow","snow-surprise","concept-pending","editor-choice"],"notes":"Theme Snow Surprise is open; concept decision is Ilham's. Publish early to also enter the weekly Editor's Choice."},
+ {"name":"HYPE CALL Cloud9 x JetBrains","kind":"hackathon","status":"submitted","priority":"high","deadline":"2027-01-13 02:00 WIB","url":"https://devpost.com/software/hype-call","prize":"$6000 best","tags":["booth","game","rev190-live"],"notes":"Submitted 5/5, rev190 live, trailer + workflow videos public. Watch only: winners 9 Feb 2027."},
 ]

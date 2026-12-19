@@ -70,7 +70,7 @@ class T(unittest.TestCase):
  def test_feb29_nonleap_refused(self):
   with self.assertRaises(Exception): parse_deadline("2027-02-29 01:00 WIB")
  def test_csv_formula_escaped(self):
-  p=validate_project({"name":"=cmd","deadline":"2026-12-22 01:00 WIB"}); self.assertIn("'=cmd",to_csv([p]))
+  p=validate_project({"name":"=cmd","deadline":"2026-12-22 01:00 WIB","prize":"@prize","notes":"+note","tags":["-tag"]}); out=to_csv([p]); self.assertIn("'=cmd",out); self.assertIn("'@prize",out); self.assertIn("'+note",out); self.assertIn("'-tag",out)
  def test_huge_import_refused(self):
   with self.assertRaises(ValueError): from_csv("x"*1000001)
 if __name__=="__main__": unittest.main()

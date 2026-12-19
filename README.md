@@ -6,8 +6,12 @@ A complete command center for a solo builder juggling hackathons, bounties,
 airdrops and game jams across Indonesian time zones. One system, end to end:
 browser UI → REST API → SQLite → hash-chained audit log.
 
-**Live demo:** https://hype-call-v930-preview.pages.dev/deadline-ops.html
+**Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
+
+![Deadline Ops dashboard](docs/deadline-ops-inter-desktop.png)
+
+![Command palette](docs/deadline-ops-palette-desktop.png)
 
 ## Run (one command)
 
@@ -25,11 +29,17 @@ five real projects. The same `index.html` also works as a static live demo
 python3 -m unittest discover -s tests
 ```
 
-43 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+83 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
-CSV formula-injection escaping.
+CSV formula-injection escaping, health score, 48-hour conflict detector,
+ICS export escaping, PWA root-scope service worker, UI guards
+(self-hosted Inter variable font, no Google Fonts request, mobile blur off,
+focus/empty/skeleton states),
+command-palette search, the three templates, Focus/Today bucketing and
+urgency sort, and seed-data liveness (notes/tags on every entry,
+Code Olympics primary).
 
 ## What it does
 
@@ -37,27 +47,118 @@ CSV formula-injection escaping.
 - **Countdown** live per second with urgency (overdue / critical <24h / soon <3d / ok)
 - **Four-zone table** on every card: WIB, WITA, WIT, UTC — deadline must carry a
   timezone; ambiguous input is refused, never guessed
+- **Command palette** (`Ctrl`/`Cmd`+`K`): search every action and every
+  project, arrow-key navigate, Enter to run — templates, views, exports,
+  focus, notifications, or jump straight into editing a project
+- **Focus / Today strip**: overdue + due <24h/<48h open projects, sorted by
+  urgency (then priority, then lowest health), health bar and one-click Edit
+- **Templates**: Hackathon 72h, Bounty and Game Jam create a pre-filled entry
+  with a deadline counted from now (72h / 7d / 48h), checklist notes and tags,
+  then open it for editing
 - **Filter & search** by text, status, kind, tag, urgency
-- **Import / export** JSON and CSV (1 MB / 1000-row caps)
+- **Three views**: Cards, Table and Timeline of the same filtered projects
+- **Health score** 0-100 per project, computed from time pressure, status
+  and completeness (missing URL/notes/tags); average health in stats + AI
+- **Conflict detector**: warns when open deadlines land within 48 hours and
+  names which one to focus first (earlier deadline; lower health breaks ties)
+- **Import / export** JSON, CSV and **ICS calendar** (1 MB / 1000-row caps)
+- **Browser notifications** (opt-in): critical deadlines under 24h, once per
+  project per day, only after the user grants permission
+- **PWA**: root-scope service worker + manifest, offline shell when served
+  from `/` (API responses are never cached)
 - **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole chain
 - **Stats API**: totals by status/kind/urgency, next deadline
 - **Seed demo** with real projects, idempotent
+- **Sidebar + local login menu**: dashboard / projects / add / audit / AI
+  sections; the login is a local demo profile stored in the browser, with
+  no password and no server account
+- **AI assistant (local, rule-based)**: answers next-deadline, critical,
+  overdue, submitted and summary questions from your own project data on
+  this device — no API key, nothing sent anywhere, and honestly not an LLM
+- **Glass UI**: transparent glassmorphism panels over a lightweight
+  black-blue-red gradient, Inter variable typography self-hosted from
+  `fonts/` (48 KB woff2, OFL-1.1, cached by the service worker so the PWA
+  stays offline-friendly with no Google Fonts request), 8px spacing, semantic status badges,
+  active sidebar indicator, avatar user box, skeleton and empty states,
+  visible focus rings, monospace countdowns, static gradient title, and
+  the connected D+O alarm logo (`logo.webp`, with `favicon.png` for the browser icon). Backdrop
+  blur is disabled on mobile so phones do not pay for the glass effect
 
 ## API
 
 `GET /api/projects?q=&status=&kind=&tag=&urgency=` · `POST /api/projects` ·
 `PUT /api/projects/:id` · `DELETE /api/projects/:id` · `POST /api/seed` ·
-`POST /api/import` · `GET /api/export.json|csv` · `GET /api/stats` ·
+`POST /api/import` · `GET /api/export.json|csv|ics` · `GET /api/stats` · `GET /api/focus` · `GET /api/templates` ·
+`POST /api/templates/:key` · `GET /api/palette?q=` ·
 `GET /api/audit` · `GET /api/health`
+
+## Architecture
+
+```
+index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
+  ├─ server mode : fetch /api/* ──► server.py (stdlib http.server, 127.0.0.1)
+  │                                   ├─ app_core.py  validation · zones · countdown
+  │                                   │               health · conflicts · focus
+  │                                   │               palette · templates · CSV/ICS
+  │                                   └─ SQLite (projects + hash-chained audit)
+  └─ static mode : same file hosted alone ──► localStorage, identical rules
+                                             mirrored in JS (seed, health,
+                                             conflicts, focus, palette, templates)
+sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
+tests/ : 83 unittest cases over core logic, the HTTP API and UI guards
+```
+
+One core, two runtimes: the Python `app_core.py` is the source of truth and
+the static demo mirrors its rules, so the hosted demo and the full system
+behave the same. Zero dependencies — `python3 server.py` is the whole setup.
+
+## Why this is an Endurance entry
+
+Endurance is shipping a complete system inside a fixed window and keeping it
+alive under deadline pressure. Deadline Ops is that, literally: it tracks the
+very deadlines its builder is racing (Code Olympics first in the seed data),
+it refuses ambiguous timezone input instead of guessing, it surfaces the
+next 48 hours before they become a crunch (Focus strip + conflict detector),
+and every change lands in a hash-chained audit log that re-verifies itself.
+Complete means the whole loop works: create → countdown → focus → export
+(JSON/CSV/ICS) → audit, in server mode and as a static PWA.
+
+## Innovations
+
+- **Strict-timezone refusal**: a deadline without a zone is rejected with a
+  reason, never silently assumed — the failure mode that actually kills
+  hackathon submissions across WIB/WITA/WIT.
+- **Four-zone truth table** on every card (WIB · WITA · WIT · UTC) from one
+  stored UTC instant.
+- **Health + conflict + focus triage**: a transparent 0-100 health score,
+  48-hour deadline-collision warnings, and an urgency-sorted Focus strip.
+- **Command palette over actions *and* data** (`Ctrl`/`Cmd`+`K`), mirrored in
+  the API (`/api/palette`) with the same search rules.
+- **Hash-chained audit log** in SQLite; `/api/audit` replays and verifies the
+  whole chain, so tampering is evident.
+- **Honest local AI**: a rule-based assistant over your own data — no API key,
+  nothing leaves the device, and it says plainly that it is not an LLM.
 
 ## Decisions & honest limits
 
 - Fixed UTC offsets for WIB/WITA/WIT (Indonesia has no DST) — exact, no tz database needed.
-- Single-user local system; no accounts/auth (binds 127.0.0.1 only).
+- Single-user local system (binds 127.0.0.1 only); the login menu is a
+  local demo profile in the browser, not server authentication, and the
+  AI assistant is fixed local rules, not an LLM.
 - Audit hash is tamper-evidence, not a signature.
 - Static demo mode stores data in the browser; server mode is authoritative.
 
 ## AI use
 
-Built with Muse (AI agent) directed and playtested by Ilham, inside the
-Code Olympics window. Every claim above is covered by the test suite.
+Built with **Muse** (AI agent) directed and playtested by Ilham, inside the
+Code Olympics window, with **Grok** as a parallel idea source (see below). The Cards/Table/Timeline views, health score, conflict
+detector, ICS export, browser notifications and PWA ideas were suggested by
+Grok in a parallel draft Ilham requested; they were re-implemented here on the
+stdlib codebase with their own tests rather than copied, because that draft
+had no tests and several validation/XSS gaps. Grok also suggested the command palette, the Hackathon-72h/Bounty/Game-Jam
+templates, the Focus/Today strip and the UI polish direction (typography, spacing, hierarchy, semantic badges, sidebar
+indicator, empty/skeleton states and focus rings, including the Inter
+typography); Inter is self-hosted here instead of loaded from Google Fonts,
+and mobile blur stays disabled instead of adding heavier glass. The API, timezone, validation and audit claims above
+are covered by the test suite; the UI was checked in desktop and mobile
+previews.
