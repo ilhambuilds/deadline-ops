@@ -1,6 +1,15 @@
 # Deadline Ops — Endurance
 
+[![tests](https://github.com/ilhambuilds/deadline-ops/actions/workflows/test.yml/badge.svg)](https://github.com/ilhambuilds/deadline-ops/actions/workflows/test.yml)
+
+**Hackathon deadlines die on timezones, so this tool refuses ambiguous
+input instead of guessing.** Paste an English or Indonesian announcement;
+Deadline Ops extracts one strict deadline with a WIB/WITA/WIT/UTC table —
+or refuses, with a reason, when the zone is missing, the date is
+ambiguous, or the weekday is wrong.
+
 **Discipline: Endurance** (Code Olympics Winter Championship 2026).
+Build timeline, honestly logged: [BUILD_LOG.md](BUILD_LOG.md).
 
 A complete command center for a solo builder juggling hackathons, bounties,
 airdrops and game jams across Indonesian time zones. One system, end to end:
@@ -41,7 +50,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-208 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+212 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -58,7 +67,7 @@ reminder offsets (14d-30m, escalation, snooze, unknown-offset refusal), calendar
 crash-recovery soak, Focus/Today bucketing and
 urgency sort, empty-by-default dashboard, neutral optional sample demo
 (relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
-corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four track tools (precision certificate + tamper verify, sprint line-cap stats, deterministic freestyle variants, endurance readiness actions), and separate sidebar page views (one menu opens only its own page, legacy hashes still route).
+corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), the four track tools (precision certificate + tamper verify, sprint line-cap stats, deterministic freestyle variants, endurance readiness actions), separate sidebar page views (one menu opens only its own page, legacy hashes still route), and Python/JS parity (the static mirror must accept and refuse exactly what the server core does).
 
 ## Measured endurance evidence
 
@@ -229,14 +238,26 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              announcement parser, calendar,
                                              reminders, track tools, assistant)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 208 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 212 unittest cases over core logic, the HTTP API and UI guards
 .github/workflows/test.yml : CI on push/PR (tests + self-check + quick soak,
                              Python 3.9–3.13, stdlib only, no Pillow needed)
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
-the static demo mirrors its rules, so the hosted demo and the full system
-behave the same. Zero dependencies — `python3 server.py` is the whole setup.
+the static demo mirrors its rules in JS, because the hosted demo has no
+server to ask. That duplication is a deliberate trade-off, and it is kept
+honest by `tests/test_parity.py`: it extracts the JS mirror from
+`index.html`, runs it under node on the same valid and refused inputs as
+the Python core (strict deadlines, EN/ID announcements, four-zone
+rendering, health scoring), and requires identical answers. It skips
+cleanly where node is unavailable. Zero dependencies —
+`python3 server.py` is the whole setup.
+
+Try the tamper-evidence yourself (server mode): create a project, stop
+the server, edit one row in the `audit` table of `deadline_ops.db` with
+any SQLite tool, restart, then open `/api/audit` or run
+`python3 server.py --selfcheck` — verification fails and names the exact
+broken entry. It is tamper-evidence, not a signature.
 
 ## Why this is an Endurance entry
 

@@ -34,7 +34,7 @@ Live demo (static localStorage mode, same UI and rules): https://deadline-ops-d7
 Source code and full server: https://github.com/ilhambuilds/deadline-ops
 Run it yourself: clone the repo, run python3 server.py, open http://127.0.0.1:8765
 
-Built for the Code Olympics Winter Championship 2026, Endurance discipline. 208 tests pass.
+Built for the Code Olympics Winter Championship 2026, Endurance discipline. 212 tests pass (video recorded at 208).
 
 AI disclosure: this project and this demo video were built with AI assistance, directed, decided and playtested by Ilham. The recording is a real capture of the running local server; narration and captions were produced with AI assistance.
 
