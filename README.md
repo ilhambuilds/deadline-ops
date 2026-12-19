@@ -6,6 +6,9 @@ A complete command center for a solo builder juggling hackathons, bounties,
 airdrops and game jams across Indonesian time zones. One system, end to end:
 browser UI → REST API → SQLite → hash-chained audit log.
 
+**Live demo:** https://hype-call-v930-preview.pages.dev/deadline-ops.html
+(static localStorage mode; run the server below for the full API + SQLite system)
+
 ## Run (one command)
 
 ```bash
