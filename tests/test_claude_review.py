@@ -219,8 +219,9 @@ class ApiRegressions(unittest.TestCase):
     def tearDownClass(cls):
         cls.srv.shutdown()
         cls.server.DB = cls.old_db
-        if os.path.exists(cls.dbpath):
-            os.remove(cls.dbpath)
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(cls.dbpath + suffix):
+                os.remove(cls.dbpath + suffix)
 
     def req(self, method, path, body=None):
         data = json.dumps(body).encode() if body is not None else None

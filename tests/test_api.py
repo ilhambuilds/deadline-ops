@@ -1,7 +1,8 @@
 import json, os, sys, threading, unittest, urllib.request, urllib.error
 sys.path.insert(0,'.')
 os.environ["DEADLINE_OPS_DB"]="/tmp/deadline_ops_test.db"
-if os.path.exists("/tmp/deadline_ops_test.db"): os.remove("/tmp/deadline_ops_test.db")
+for _suffix in ("","-wal","-shm"):
+ if os.path.exists("/tmp/deadline_ops_test.db"+_suffix): os.remove("/tmp/deadline_ops_test.db"+_suffix)
 import server
 from http.server import ThreadingHTTPServer
 srv=ThreadingHTTPServer(("127.0.0.1",0),server.H); port=srv.server_address[1]

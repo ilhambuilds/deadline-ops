@@ -4,7 +4,7 @@
 Usage: python3 scripts/soak.py [--seconds 10] [--workers 8] [--cycles 1] [--quick]
 Prints measured JSON only (no invented numbers). Stdlib only.
 """
-import argparse, json, os, signal, sqlite3, subprocess, sys, tempfile, threading, time
+import argparse, json, os, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,8 +21,15 @@ def start(port, dbpath):
     p = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py"), "--port", str(port)],
                          cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(100):
+        if p.poll() is not None:
+            # Our server died (e.g. port already in use). Never silently
+            # soak somebody else's server on that port: counts would mix
+            # two databases and the verdict would be meaningless.
+            raise RuntimeError(f"server exited early (code {p.returncode}); port {port} may be in use")
         try:
-            req(port, "GET", "/api/health"); return p
+            req(port, "GET", "/api/health")
+            if p.poll() is None:
+                return p
         except Exception:
             time.sleep(0.05)
     p.kill(); raise RuntimeError("server did not start")
@@ -31,13 +38,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seconds", type=float, default=10)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--port", type=int, default=18777)
+    ap.add_argument("--port", type=int, default=18777,
+                    help="0 = pick a free port (avoids collisions)")
     ap.add_argument("--cycles", type=int, default=1,
                     help="kill -9 + restart cycles (load runs --seconds per cycle)")
     ap.add_argument("--quick", action="store_true", help="2s / 4 workers (test mode)")
     a = ap.parse_args()
     if a.cycles < 1:
         ap.error("--cycles must be at least 1")
+    if a.port == 0:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            a.port = sock.getsockname()[1]
     seconds = 2 if a.quick else a.seconds
     workers = 4 if a.quick else a.workers
     tmp = tempfile.mkdtemp(prefix="deadline-ops-soak-")
