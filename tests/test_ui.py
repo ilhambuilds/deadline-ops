@@ -18,7 +18,8 @@ class UiPolish(unittest.TestCase):
  def test_dashboard_starts_empty_sample_is_optional(self):
   self.assertIn("return raw==null?[]:cleanStored(raw)",HTML)
   self.assertIn("Your dashboard starts empty",HTML)
-  self.assertIn("Add your first project",HTML)
+  self.assertIn("Create your first deadline",HTML)
+  self.assertIn("No deadlines",HTML)
   self.assertIn("Load sample demo (optional)",HTML)
   self.assertIn("function sampleSeed()",HTML)
   self.assertIn("Sample hackathon sprint",HTML)
@@ -38,4 +39,13 @@ class UiPolish(unittest.TestCase):
  def test_empty_skeleton_semantic_sidebar(self):
   for x in ["Clear filters","skel","b-critical","b-submitted","paintNav","No account, no password","Strict timezones. Zero guessing."]:
    self.assertIn(x,HTML)
+
+
+class CleanDashboardUi(unittest.TestCase):
+ def test_mockup_layout_without_copied_brand(self):
+  for x in ["New Deadline","My Deadlines","Deadlines","Total Deadlines","Due Soon","Overdue","Completed","Quick Actions","Nothing upcoming","Pro tip","data-tab=\"upcoming\"","function setTab","function syncSearch","emptyArt","topsearch"]:
+   self.assertIn(x,HTML)
+  for bad in ["Duewise","Free Plan","Upgrade to Pro","Alex Morgan"]:
+   self.assertNotIn(bad,HTML)
+
 if __name__=="__main__":unittest.main()

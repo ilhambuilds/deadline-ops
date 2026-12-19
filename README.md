@@ -9,9 +9,9 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-![Deadline Ops empty dashboard](docs/deadline-ops-empty-desktop.png)
+![Deadline Ops empty dashboard](docs/deadline-ops-clean-desktop.png)
 
-![Command palette](docs/deadline-ops-palette-empty-desktop.png)
+![Deadline Ops clean mobile dashboard](docs/deadline-ops-clean-mobile.png)
 
 ## Run (one command)
 
@@ -32,7 +32,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-101 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+102 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -80,7 +80,10 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
 - **AI assistant (local, rule-based)**: answers next-deadline, critical,
   overdue, submitted and summary questions from your own project data on
   this device — no API key, nothing sent anywhere, and honestly not an LLM
-- **Glass UI**: transparent glassmorphism panels over a lightweight
+- **Clean dashboard UI**: flush sidebar with a red New Deadline action,
+  top search bar (Ctrl/Cmd+K), four stat tiles (total / due soon / overdue /
+  completed), All-Upcoming-Overdue-Completed tabs, an Upcoming + Quick
+  Actions rail and a calendar empty state over a lightweight
   black-blue-red gradient, Inter variable typography self-hosted from
   `fonts/` (48 KB woff2, OFL-1.1, cached by the service worker so the PWA
   stays offline-friendly with no Google Fonts request), 8px spacing, semantic status badges,
@@ -111,7 +114,7 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              mirrored in JS (sample demo, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 101 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 102 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
