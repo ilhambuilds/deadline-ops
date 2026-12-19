@@ -2,7 +2,7 @@ import json, pathlib, sys, unittest, urllib.request, urllib.error, threading
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, '.')
 from app_core import (TEMPLATES, apply_template, focus_strip, palette_search,
-                      validate_project, health_score, SEED)
+                      validate_project, health_score, SEED, sample_seed)
 import server
 from http.server import ThreadingHTTPServer
 
@@ -50,15 +50,15 @@ class FocusStrip(unittest.TestCase):
 
 class Palette(unittest.TestCase):
     def setUp(self):
-        self.items = [validate_project(s) for s in SEED]
+        self.items = [validate_project(s) for s in sample_seed(NOW)]
         for i, p in enumerate(self.items): p["id"] = f"id{i}"
     def test_action_search(self):
         r = palette_search(self.items, "template game")
         self.assertEqual([a["id"] for a in r["actions"]], ["template:game-jam"])
     def test_project_search_by_tag_and_name(self):
-        r = palette_search(self.items, "endurance")
-        self.assertEqual([p["label"] for p in r["projects"]], ["Code Olympics Winter 2026"])
-        self.assertTrue(palette_search(self.items, "code")["projects"])
+        r = palette_search(self.items, "playable-first")
+        self.assertEqual([p["label"] for p in r["projects"]], ["Sample game jam entry"])
+        self.assertTrue(palette_search(self.items, "sample")["projects"])
     def test_empty_query_lists_all_actions(self):
         r = palette_search(self.items, "")
         self.assertGreaterEqual(len(r["actions"]), 14)
@@ -67,18 +67,26 @@ class Palette(unittest.TestCase):
         r = palette_search(self.items, "zzzznope")
         self.assertEqual(r, {"actions": [], "projects": []})
 
-class SeedAlive(unittest.TestCase):
-    def test_every_seed_has_notes_and_tags(self):
-        for s in SEED:
+class SampleDemo(unittest.TestCase):
+    def test_every_sample_has_notes_and_tags(self):
+        for s in sample_seed(NOW):
             self.assertTrue(len(s["notes"]) > 40, s["name"])
             self.assertGreaterEqual(len(s["tags"]), 3, s["name"])
-    def test_code_olympics_primary_first(self):
-        self.assertIn("Code Olympics", SEED[0]["name"])
-        self.assertEqual(SEED[0]["priority"], "critical")
-        self.assertIn("primary", SEED[0]["tags"])
-        self.assertIn("PRIMARY", SEED[0]["notes"])
+    def test_sample_is_neutral_and_optional(self):
+        samples = sample_seed(NOW)
+        self.assertEqual(len(samples), 4)
+        self.assertTrue(all(s["name"].startswith("Sample ") for s in samples))
+        joined = " ".join(s["name"] + s["notes"] for s in samples)
+        for legacy in ("Code Olympics", "Codegeist", "Sentry", "RUN Winter", "HYPE CALL"):
+            self.assertNotIn(legacy, joined)
+    def test_sample_deadlines_are_relative_and_alive(self):
+        samples = sample_seed(NOW)
+        deadlines = [datetime.fromisoformat(s["deadline"]) for s in samples]
+        self.assertTrue(all(d > NOW for d in deadlines))
+        self.assertEqual(deadlines[0], NOW + timedelta(hours=30))
+        self.assertEqual(deadlines[1], NOW + timedelta(hours=54))
     def test_health_realistic_spread(self):
-        scores = [health_score(validate_project(s), NOW) for s in SEED]
+        scores = [health_score(validate_project(s), NOW) for s in sample_seed(NOW)]
         self.assertTrue(all(0 <= x <= 100 for x in scores))
         self.assertLess(min(scores), max(scores))  # not all identical
 

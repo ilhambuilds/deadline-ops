@@ -90,6 +90,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .sidebar a.active:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:99px;background:var(--accent)}
 .empty{grid-column:1/-1;text-align:center;padding:40px 24px}
 .empty h3{margin-bottom:8px}
+.empty-start{padding:48px 24px}.empty-mark{width:56px;height:56px;margin:0 auto 16px;display:grid;place-items:center;border:1px solid var(--line);border-radius:18px;background:rgba(56,189,248,.14);font-size:32px;font-weight:800;color:#7dd3fc}
+.empty-start p{max-width:560px;margin:0 auto 16px;color:var(--muted)}
+.empty-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px 0 8px}.empty-actions button{min-height:44px}
 .skel{pointer-events:none}.skel i{display:block;height:14px;border-radius:99px;background:rgba(255,255,255,.16);margin:12px 0}
 .skel i:first-child{height:24px;width:62%}.skel i:last-child{width:42%}
 tbody tr:nth-child(even){background:rgba(255,255,255,.025)}
@@ -114,45 +117,56 @@ kbd{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.16);bord
 .palitem small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:640px){#palette{padding-top:16px}.focuscard{flex-basis:86vw}}
 @media(max-width:860px){section[id],header[id],h2[id]{scroll-margin-top:78px}}
-</style></head><body><button id="menuBtn" onclick="document.querySelector('.sidebar').classList.toggle('open')" aria-label="Open menu">☰ Menu</button>
+.icon{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-sm{width:16px;height:16px}.icon-lg{width:22px;height:22px}
+button,label.badge,.sidebar a,.badge{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.sidebar a{justify-content:flex-start}
+h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2 .icon{width:24px;height:24px;color:#7dd3fc}
+#insights p{display:flex;align-items:flex-start;gap:9px}
+#insights p .icon{margin-top:3px;color:#7dd3fc}
+#insights p .icon-alert{color:#fca5a5}#insights p .icon-ok{color:#86efac}
+.empty-mark .icon{width:28px;height:28px}
+.icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
+</style></head><body><svg class="icon-sprite" aria-hidden="true"><defs><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol><symbol id="i-bug" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5" ry="7"/><path d="M12 6v14M7 10H3M7 16H3M17 10h4M17 16h4M8 5 5 2M16 5l3-3"/></symbol><symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2-1.5 3.5-3.4 3.5-1 0-1.8-.4-2.6-1.2L14.8 14H9.2L8 15.3c-.8.8-1.6 1.2-2.6 1.2C3.5 16.5 2 15 2 13a5 5 0 0 1 5-5z"/><path d="M7 11v4M5 13h4"/><path d="M16.5 11h.01M18.5 13h.01"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol><symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/><path d="m15 5 4 4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/></symbol><symbol id="i-timeline" viewBox="0 0 24 24"><path d="M5 4v16"/><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><path d="M11 7h9M11 17h6"/></symbol><symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol></defs></svg><button id="menuBtn" onclick="document.querySelector('.sidebar').classList.toggle('open')" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg> Menu</button>
 <nav class="sidebar" aria-label="Main menu"><div class="brand"><span class="logo logo-sm" role="img" aria-label="Deadline Ops DO alarm logo"></span><span>Deadline<br>Ops</span></div>
-<a href="#top">Dashboard</a><a href="#focusPanel">Focus / Today</a><a href="#projects">Projects</a><a href="#add">Add project</a><a href="#auditPanel">Audit log</a><a href="#assistant">AI assistant</a>
+<a href="#top"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg> Dashboard</a><a href="#focusPanel"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg> Focus / Today</a><a href="#projects"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> Projects</a><a href="#add"><svg class="icon" aria-hidden="true"><use href="#i-plus-circle"></use></svg> Add project</a><a href="#auditPanel"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg> Audit log</a><a href="#assistant"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg> AI assistant</a>
 <div class="spacer"></div>
 <p><small>Single-user local system. No account, no password — data stays on this device (SQLite in server mode, browser storage in the static demo).</small></p></nav>
 <header id="top"><div><h1><span class="logo" role="img" aria-label="Deadline Ops DO alarm logo"></span><span class="title">Deadline Ops</span></h1><div class="sub">Hackathon, bounty & game-jam command center — WIB · WITA · WIT · UTC.</div><div class="tagline">Strict timezones. Zero guessing.</div></div>
-<div class="hero-actions"><button onclick="seed()">Load seed demo</button> <button class="alt" onclick="exportJSON()">Export JSON</button> <button class="alt" onclick="exportCSV()">Export CSV</button> <button class="alt" onclick="exportICS()">Export ICS</button> <button class="alt" id="notifyBtn" onclick="enableNotify()">🔔 Notifications</button> <button class="alt" onclick="openPalette()">⌘K Command palette</button></div></header>
+<div class="hero-actions"><button onclick="addProject()"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Add project</button> <button class="alt" onclick="seed()"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg> Load sample demo (optional)</button> <button class="alt" onclick="exportJSON()"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> Export JSON</button> <button class="alt" onclick="exportCSV()"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> Export CSV</button> <button class="alt" onclick="exportICS()"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg> Export ICS</button> <button class="alt" id="notifyBtn" onclick="enableNotify()"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg> Notifications</button> <button class="alt" onclick="openPalette()"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Command palette</button></div></header>
 <div class="wrap">
 <section class="cards" id="stats" aria-label="Loading statistics"><div class="card skel"><i></i><i></i><i></i></div><div class="card skel"><i></i><i></i><i></i></div><div class="card skel"><i></i><i></i><i></i></div></section><section id="conflicts"></section>
-<section class="panel" id="focusPanel" style="margin-top:18px"><h2>🎯 Focus / Today <small>overdue + due &lt;48h, most urgent first · one-click edit</small></h2><div id="focusStrip" class="focusstrip"></div></section>
-<section class="panel" id="assistant" style="margin-top:18px"><h2>🤖 AI assistant <small>local rule-based · no API key · not an LLM</small></h2>
+<section class="panel" id="focusPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-target"></use></svg> Focus / Today <small>overdue + due &lt;48h, most urgent first · one-click edit</small></h2><div id="focusStrip" class="focusstrip"></div></section>
+<section class="panel" id="assistant" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-cpu"></use></svg> AI assistant <small>local rule-based · no API key · not an LLM</small></h2>
 <div id="insights"></div>
 <div class="toolbar" style="margin:12px 0 0"><input id="ask" placeholder="Ask: next deadline? critical? conflict? health? summary?" style="flex:1">
-<button type="button" onclick="askAI()">Ask</button></div><p id="answer" aria-live="polite"></p>
+<button type="button" onclick="askAI()"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> Ask</button></div><p id="answer" aria-live="polite"></p>
 <small>Answers are computed on this device from your project data with fixed rules. Nothing is sent anywhere.</small></section>
 <div class="toolbar"><input id="q" placeholder="Search projects, tags, notes…" oninput="render()">
 <select id="fstatus" onchange="render()"><option value="">All status</option></select>
 <select id="fkind" onchange="render()"><option value="">All kinds</option></select>
 <select id="furg" onchange="render()"><option value="">All urgency</option><option>overdue</option><option>critical</option><option>soon</option><option>ok</option></select>
-<label class="badge">Import JSON/CSV <input type="file" id="imp" accept=".json,.csv" style="display:none"></label></div>
-<section class="panel" id="add"><h2>Add / edit project</h2><div class="tplrow" aria-label="Project templates"><span class="badge">Templates</span><button type="button" class="alt" onclick="applyTemplate('hackathon-72h')">⚡ Hackathon 72h</button><button type="button" class="alt" onclick="applyTemplate('bounty')">🐛 Bounty</button><button type="button" class="alt" onclick="applyTemplate('game-jam')">🎮 Game Jam</button><small>Creates the entry with a deadline from now, then opens it for editing.</small></div><form id="form">
+<label class="badge"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg> Import JSON/CSV <input type="file" id="imp" accept=".json,.csv" style="display:none"></label></div>
+<section class="panel" id="add"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus-circle"></use></svg> Add / edit project</h2><div class="tplrow" aria-label="Project templates"><span class="badge"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"></use></svg> Templates</span><button type="button" class="alt" onclick="applyTemplate('hackathon-72h')"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> Hackathon 72h</button><button type="button" class="alt" onclick="applyTemplate('bounty')"><svg class="icon" aria-hidden="true"><use href="#i-bug"></use></svg> Bounty</button><button type="button" class="alt" onclick="applyTemplate('game-jam')"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg> Game Jam</button><small>Creates the entry with a deadline from now, then opens it for editing.</small></div><form id="form">
 <input name="name" required placeholder="Name"><select name="kind"><option>hackathon</option><option>bounty</option><option>airdrop</option><option>game-jam</option><option>grant</option><option>other</option></select>
 <select name="status"><option>idea</option><option>registered</option><option>building</option><option>submitted</option><option>judging</option><option>won</option><option>lost</option><option>archived</option></select>
 <select name="priority"><option>low</option><option selected>normal</option><option>high</option><option>critical</option></select>
 <input name="deadline" required placeholder="2026-12-22 01:00 WIB"><input name="url" placeholder="URL"><input name="prize" placeholder="Prize"><input name="tags" placeholder="tags, comma">
-<textarea name="notes" placeholder="Notes — next action, blocker, proof"></textarea><button>Save project</button><button type="button" class="alt" onclick="resetForm()">Clear</button></form>
+<textarea name="notes" placeholder="Notes — next action, blocker, proof"></textarea><button><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg> Save project</button><button type="button" class="alt" onclick="resetForm()"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg> Clear</button></form>
 <small>Deadline must include a timezone. Ambiguous deadlines are refused, never guessed.</small></section>
-<h2 id="projects">Projects</h2>
+<h2 id="projects"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-folder"></use></svg> Projects</h2>
 <div class="viewbtns" role="group" aria-label="Project view">
-<button type="button" data-view="cards" aria-pressed="true" onclick="setView('cards')">Cards</button>
-<button type="button" data-view="table" aria-pressed="false" onclick="setView('table')">Table</button>
-<button type="button" data-view="timeline" aria-pressed="false" onclick="setView('timeline')">Timeline</button></div>
+<button type="button" data-view="cards" aria-pressed="true" onclick="setView('cards')"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg> Cards</button>
+<button type="button" data-view="table" aria-pressed="false" onclick="setView('table')"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg> Table</button>
+<button type="button" data-view="timeline" aria-pressed="false" onclick="setView('timeline')"><svg class="icon" aria-hidden="true"><use href="#i-timeline"></use></svg> Timeline</button></div>
 <section class="grid" id="grid" aria-label="Loading projects"><article class="card skel"><i></i><i></i><i></i></article><article class="card skel"><i></i><i></i><i></i></article></section><section id="tableView" style="display:none"></section><section id="timelineView" style="display:none"></section>
-<section class="panel" id="auditPanel" style="margin-top:18px"><h2>Audit log <small id="chain"></small></h2><div id="audit"></div></section>
+<section class="panel" id="auditPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-list"></use></svg> Audit log <small id="chain"></small></h2><div id="audit"></div></section>
 </div>
-<div id="palette" role="dialog" aria-modal="true" aria-label="Command palette"><div class="palbox"><input id="palInput" placeholder="Search actions and projects… (try: template, export, code)" autocomplete="off"><div class="pallist" id="palList" role="listbox"></div><p><small><kbd>Ctrl</kbd>+<kbd>K</kbd> open · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</small></p></div></div>
+<div id="palette" role="dialog" aria-modal="true" aria-label="Command palette"><div class="palbox"><input id="palInput" placeholder="Search actions and projects… (try: template, export, code)" autocomplete="off"><div class="pallist" id="palList" role="listbox"></div><p><small><kbd>Ctrl</kbd>+<kbd>K</kbd> open · <kbd>Up</kbd><kbd>Down</kbd> move · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</small></p></div></div>
 <script>
 const Z={UTC:0,WIB:7,WITA:8,WIT:9};let projects=[],editing=null,api=false,auditLog=[];
-const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id), icon=(n,cls='icon')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"></use></svg>`, esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function parseDeadline(s){let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
  if(m){let base=m[1].replace(' ','T');d=new Date(base+'Z');
   let c=base.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
@@ -162,8 +176,8 @@ function parseDeadline(s){let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|W
  if(d.getUTCFullYear()<2000||d.getUTCFullYear()>2100)throw Error('deadline year must be 2000-2100');
  return d}
 function validStored(p){try{let d=new Date(p.deadline_utc);return !!(p&&p.name&&!isNaN(d)&&d.getUTCFullYear()>=2000&&d.getUTCFullYear()<=2100)}catch(e){return false}}
-function cleanStored(list){return Array.isArray(list)?list.filter(validStored):[]}
-function loadStored(){let raw=JSON.parse(localStorage.getItem('deadlineOps')||'null');return raw==null?SEED:cleanStored(raw)}
+function cleanStored(list){return Array.isArray(list)?list.filter(p=>validStored(p)&&!/^seed[0-4]$/.test(String(p.id))):[]}
+function loadStored(){let raw=JSON.parse(localStorage.getItem('deadlineOps')||'null');return raw==null?[]:cleanStored(raw)}
 function zones(d){return Object.entries(Z).map(([z,o])=>{let x=new Date(d.getTime()+o*36e5);return x.toISOString().slice(0,16).replace('T',' ')+' '+z}).join('<br>')}
 function cd(d){let s=Math.floor((d-Date.now())/1000),a=Math.abs(s),dd=Math.floor(a/86400),h=Math.floor(a%86400/3600),mi=Math.floor(a%3600/60),ss=a%60;
  return{label:(s<0?'-':'')+dd+'d '+[h,mi,ss].map(x=>String(x).padStart(2,'0')).join(':'),urg:s<0?'overdue':s<86400?'critical':s<259200?'soon':'ok'}}
@@ -181,16 +195,18 @@ function conflictFocus(c){let a=c[0],b=c[1];if(a._d.getTime()==b._d.getTime())re
 function clearFilters(){$('q').value='';$('fstatus').value='';$('fkind').value='';$('furg').value='';render()}
 function setView(v){view=v;localStorage.setItem('deadlineOpsView',v);render()}
 function paintViewBtns(){document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view==view))}
-const SEED=[
- {id:'seed0',name:'Code Olympics Winter 2026',kind:'hackathon',status:'building',priority:'critical',deadline_utc:parseDeadline('2026-12-22 01:00 WIB').toISOString(),url:'https://codeolympics.com/winter-2026/brief/',prize:'$300 lane gold',tags:['endurance','primary','submit-form-pending'],notes:'PRIMARY: Deadline Ops (Endurance) built inside the 72h window. Next: keep the public repo and live demo current, resubmit final before 22 Dec 01:00 WIB.'},
- {id:'seed1',name:'Codegeist Context Brief',kind:'hackathon',status:'building',priority:'high',deadline_utc:parseDeadline('2026-12-23 03:00 WIB').toISOString(),url:'',prize:'',tags:['jira','mcp','devpost-pending'],notes:'App deployed, MCP evidence + demo video done. Blocker: judge link and Devpost submit still unconfirmed — confirm before 23 Dec 03:00 WIB.'},
- {id:'seed2',name:'Sentry Agent Tracing',kind:'hackathon',status:'building',priority:'normal',deadline_utc:parseDeadline('2026-12-28 15:59 WIB').toISOString(),url:'',prize:'$1000',tags:['agent','tracing','dev-post'],notes:'Instrumentation and trace replay done. Next: dashboard screenshot, then publish the DEV post.'},
- {id:'seed3',name:'RUN Winter Jam',kind:'game-jam',status:'idea',priority:'normal',deadline_utc:parseDeadline('2027-01-12 03:00 WIB').toISOString(),url:'',prize:'$20000 pool',tags:['snow','snow-surprise','concept-pending','editor-choice'],notes:"Theme Snow Surprise is open; concept decision is Ilham's. Publish early to also enter the weekly Editor's Choice."},
- {id:'seed4',name:'HYPE CALL Cloud9 x JetBrains',kind:'hackathon',status:'submitted',priority:'high',deadline_utc:parseDeadline('2027-01-13 02:00 WIB').toISOString(),url:'https://devpost.com/software/hype-call',prize:'$6000 best',tags:['booth','game','rev190-live'],notes:'Submitted 5/5, rev190 live, trailer + workflow videos public. Watch only: winners 9 Feb 2027.'}];
+function sampleSeed(){let at=h=>new Date(Date.now()+h*36e5).toISOString();return [
+ {id:'sample0',name:'Sample hackathon sprint',kind:'hackathon',status:'building',priority:'critical',deadline_utc:at(30),url:'',prize:'sample prize',tags:['sample','hackathon','submit-early'],notes:'Sample only: finish the core loop today, record the demo tomorrow, and submit with a buffer instead of at the buzzer.'},
+ {id:'sample1',name:'Sample game jam entry',kind:'game-jam',status:'building',priority:'high',deadline_utc:at(54),url:'',prize:'',tags:['sample','game-jam','playable-first'],notes:'Sample only: keep the playable loop first, then theme polish, then export a web build and playtest it on a phone.'},
+ {id:'sample2',name:'Sample bug bounty report',kind:'bounty',status:'registered',priority:'normal',deadline_utc:at(24*7),url:'',prize:'',tags:['sample','bounty','proof'],notes:'Sample only: read the scope twice, test only in-scope targets, save proof, and write the report before the rush.'},
+ {id:'sample3',name:'Sample submitted showcase',kind:'hackathon',status:'submitted',priority:'normal',deadline_utc:at(24*14),url:'',prize:'',tags:['sample','submitted','demo'],notes:'Sample only: submission is already in; keep the public links current and watch for the results announcement.'}]}
+function addProject(){$('add').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('form').name.focus(),250)}
+function emptyState(){if(!projects.length)return `<div class="card empty empty-start"><div class="empty-mark" aria-hidden="true">${icon('inbox','icon icon-lg')}</div><h3>Your dashboard starts empty</h3><p>Add your first deadline and Deadline Ops will track the countdown across WIB, WITA, WIT and UTC. Nothing is pre-filled for you.</p><div class="empty-actions"><button type="button" onclick="addProject()">${icon('plus')} Add your first project</button><button type="button" class="alt" onclick="seed()">${icon('layers')} Load sample demo (optional)</button></div><small>Optional sample data is neutral and clearly labelled “Sample”. Your own projects are never replaced.</small></div>`;
+ return `<div class="card empty"><h3>No projects match</h3><p>Try a different search or clear the filters.</p><button type="button" class="alt" onclick="clearFilters()">${icon('x')} Clear filters</button></div>`}
 const STATIC_HOST=location.protocol=='file:'||/\.(pages\.dev|github\.io|netlify\.app|vercel\.app)$/.test(location.hostname);
 async function load(){if(STATIC_HOST){api=false;projects=loadStored();auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]');render();return}
  try{let r=await fetch('/api/projects');if(!r.ok)throw 0;let j=await r.json();projects=j.projects;api=true;
- let a=await(await fetch('/api/audit')).json();auditLog=a.audit;$('chain').textContent=a.chain_valid?'· hash chain valid ✓':'· CHAIN BROKEN';
+ let a=await(await fetch('/api/audit')).json();auditLog=a.audit;$('chain').innerHTML=a.chain_valid?'· '+icon('check-circle','icon icon-sm')+' hash chain valid':'· CHAIN BROKEN';
  }catch(e){api=false;projects=loadStored();auditLog=JSON.parse(localStorage.getItem('deadlineAudit')||'[]')}
  render()}
 function persist(action,name){if(api)return load();localStorage.setItem('deadlineOps',JSON.stringify(projects));
@@ -203,7 +219,7 @@ function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('f
  ['Submitted',projects.filter(p=>p.status=='submitted').length],['Next deadline',list[0]?esc(list[0].name):'—'],
  ['Avg health',projects.length?Math.round(projects.reduce((s,p)=>s+health(p),0)/projects.length)+'/100':'—'],['Mode',api?'API + SQLite':'Static demo']].map(x=>`<div class="card"><div class="big">${x[1]}</div><div class="statlabel">${x[0]}</div></div>`).join('');
  let conf=conflictPairs(projects.map(p=>({...p,_d:new Date(p.deadline_utc)})));
- $('conflicts').innerHTML=conf.length?`<section class="panel conflict" style="margin-top:18px"><h2>⚠️ Deadline conflicts <small>within 48 hours</small></h2>`+
+ $('conflicts').innerHTML=conf.length?`<section class="panel conflict" style="margin-top:18px"><h2>${icon('alert','icon icon-lg')} Deadline conflicts <small>within 48 hours</small></h2>`+
   conf.map(c=>`<p><b>${esc(c[0].name)}</b> and <b>${esc(c[1].name)}</b> land ${c[2]}h apart — focus <b>${esc(conflictFocus(c).name)}</b> first (earlier deadline, lower health breaks ties).</p>`).join('')+'</section>':'';
  paintViewBtns();
  $('grid').style.display=view=='cards'?'':'none';
@@ -213,17 +229,17 @@ function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('f
  <div class="healthbar"><i style="width:${health(p)}%"></i></div>
  <span class="badge b-${esc(p.priority)}">${esc(p.priority)}</span><span class="badge">${esc(p.kind)}</span><span class="badge b-${esc(p.status)}">${esc(p.status)}</span>${(p.tags||[]).map(t=>`<span class="badge">#${esc(t)}</span>`).join('')}
  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div><div class="zones">${zones(p._d)}</div>
- <p>${esc(p.prize)} ${p.url?`· <a href="${esc(p.url)}" target="_blank" rel="noopener">open</a>`:''}</p><p>${esc(p.notes)}</p>
- <button class="alt" onclick="editP('${esc(p.id)}')">Edit</button> <button class="danger" onclick="delP('${esc(p.id)}')">Delete</button></article>`).join('')||`<div class="card empty"><h3>No projects match</h3><p>Try a different search or clear the filters.</p><button type="button" class="alt" onclick="clearFilters()">Clear filters</button></div>`;
+ <p>${esc(p.prize)} ${p.url?`· <a href="${esc(p.url)}" target="_blank" rel="noopener">${icon('external','icon icon-sm')} open</a>`:''}</p><p>${esc(p.notes)}</p>
+ <button class="alt" onclick="editP('${esc(p.id)}')">${icon('pencil','icon icon-sm')} Edit</button> <button class="danger" onclick="delP('${esc(p.id)}')">${icon('trash','icon icon-sm')} Delete</button></article>`).join('')||emptyState();
  $('tableView').innerHTML=list.length?`<div class="tblwrap"><table><thead><tr><th>Project</th><th>Status</th><th>Health</th><th>Countdown</th><th>Deadline (WIB)</th><th>Prize</th><th></th></tr></thead><tbody>`+
   list.map(p=>`<tr><td><b>${esc(p.name)}</b><br><small>${esc(p.kind)} · ${esc(p.priority)}${(p.tags||[]).map(t=>' · #'+esc(t)).join('')}</small></td>
   <td>${esc(p.status)}</td><td>${health(p)}<div class="healthbar"><i style="width:${health(p)}%"></i></div></td>
   <td class="count ${p._c.urg}" style="font-size:20px" data-deadline="${p.deadline_utc}">${p._c.label}</td>
   <td class="zones">${zones(p._d).split('<br>')[1]}</td><td>${esc(p.prize)}</td>
-  <td><button class="alt" onclick="editP('${esc(p.id)}')">Edit</button> <button class="danger" onclick="delP('${esc(p.id)}')">Delete</button></td></tr>`).join('')+'</tbody></table></div>':`<div class="card empty"><h3>No projects match</h3><p>Try a different search or clear the filters.</p><button type="button" class="alt" onclick="clearFilters()">Clear filters</button></div>`;
+  <td><button class="alt" onclick="editP('${esc(p.id)}')">${icon('pencil','icon icon-sm')} Edit</button> <button class="danger" onclick="delP('${esc(p.id)}')">${icon('trash','icon icon-sm')} Delete</button></td></tr>`).join('')+'</tbody></table></div>':emptyState();
  $('timelineView').innerHTML=list.length?'<div class="tl">'+list.map(p=>`<article class="card"><div class="when">${zones(p._d).split('<br>')[1]} · health ${health(p)}</div>
   <div class="row"><h3>${esc(p.name)}</h3><span class="badge b-${esc(p.status)}">${esc(p.status)}</span></div>
-  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div><p>${esc(p.notes||p.prize||'')}</p></article>`).join('')+'</div>':`<div class="card empty"><h3>No projects match</h3><p>Try a different search or clear the filters.</p><button type="button" class="alt" onclick="clearFilters()">Clear filters</button></div>`;
+  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div><p>${esc(p.notes||p.prize||'')}</p></article>`).join('')+'</div>':emptyState();
  renderFocus();
  maybeNotify();
  paintAI();
@@ -241,7 +257,7 @@ function editP(id){let p=projects.find(x=>x.id==id);editing=id;let f=$('form');f
  f.tags.value=(p.tags||[]).join(',');f.deadline.value=new Date(new Date(p.deadline_utc).getTime()+7*36e5).toISOString().slice(0,16).replace('T',' ')+' WIB';$('add').scrollIntoView({behavior:'smooth'});f.name.focus()}
 async function delP(id){if(!confirm('Delete project?'))return;if(api){await fetch('/api/projects/'+id,{method:'DELETE'});load()}
  else{projects=projects.filter(p=>p.id!=id);persist('delete',id)}}
-async function seed(){if(api){await fetch('/api/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});load()}else{projects=SEED;persist('seed','demo')}}
+async function seed(){if(api){await fetch('/api/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});load()}else{let byId=new Map(projects.map(p=>[p.id,p]));for(let p of sampleSeed())byId.set(p.id,p);projects=[...byId.values()];persist('seed','sample demo')}}
 function download(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 function exportJSON(){download('deadlines.json',JSON.stringify({projects},null,2),'application/json')}
 function exportCSV(){download('deadlines.csv','name,kind,status,priority,deadline,url,prize,tags,notes\n'+projects.map(p=>[p.name,p.kind,p.status,p.priority,p.deadline_utc,p.url||'',p.prize||'',(p.tags||[]).join(','),p.notes||''].map(x=>{x=String(x);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'}).join(',')).join('\n'),'text/csv')}
@@ -258,7 +274,7 @@ function exportICS(){let stamp=new Date().toISOString().replace(/[-:]/g,'').spli
  download('deadlines.ics',lines.join('\r\n')+'\r\n','text/calendar')}
 async function enableNotify(){if(!('Notification' in window)){alert('Notifications are not supported in this browser');return}
  let perm=await Notification.requestPermission();
- $('notifyBtn').textContent=perm=='granted'?'🔔 Notifications on':'🔔 Notifications';
+ $('notifyBtn').innerHTML=icon('bell')+(perm=='granted'?' Notifications on':' Notifications');
  if(perm=='granted')maybeNotify(true)}
 function maybeNotify(force){if(!('Notification' in window)||Notification.permission!='granted')return;
  let today=new Date().toISOString().slice(0,10),seen={};
@@ -275,15 +291,15 @@ $('imp').onchange=async e=>{let file=e.target.files[0],text=await file.text();
  catch(err){alert('Static demo imports JSON; run server.py for CSV import')}};
 
 
-function aiInsights(){let now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
+function aiInsights(){if(!projects.length)return [icon('inbox')+' <span><b>No projects yet.</b> Add your first deadline below, or load the optional neutral sample demo to explore the dashboard.</span>'];let now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
  let next=sorted.find(p=>new Date(p.deadline_utc)>now),over=sorted.filter(p=>new Date(p.deadline_utc)<=now&&!['won','lost','archived'].includes(p.status));
  let crit=sorted.filter(p=>{let h=(new Date(p.deadline_utc)-now)/36e5;return h>0&&h<24});
  let building=projects.filter(p=>p.status=='building').length,submitted=projects.filter(p=>p.status=='submitted').length;
  let lines=[];
- lines.push(next?'⏭ Next: <b>'+esc(next.name)+'</b> in '+cd(new Date(next.deadline_utc)).label+' ('+esc(next.priority)+' priority).':'⏭ No upcoming deadline.');
- lines.push(crit.length?'🔴 '+crit.length+' critical under 24h: '+crit.map(p=>esc(p.name)).join(', ')+'. Act on these first.':'🟢 Nothing critical under 24h.');
- if(over.length)lines.push('⚠️ '+over.length+' overdue and still open: '+over.map(p=>esc(p.name)).join(', ')+'. Submit, extend, or archive them.');
- lines.push('📊 '+projects.length+' projects · '+building+' building · '+submitted+' submitted · average health '+(projects.length?Math.round(projects.reduce((s,p)=>s+health(p),0)/projects.length):0)+'/100.');
+ lines.push(next?icon('arrow-right')+' <span>Next: <b>'+esc(next.name)+'</b> in '+cd(new Date(next.deadline_utc)).label+' ('+esc(next.priority)+' priority).</span>':icon('clock')+' <span>No upcoming deadline.</span>');
+ lines.push(crit.length?icon('alert','icon icon-alert')+' <span>'+crit.length+' critical under 24h: '+crit.map(p=>esc(p.name)).join(', ')+'. Act on these first.</span>':icon('check-circle','icon icon-ok')+' <span>Nothing critical under 24h.</span>');
+ if(over.length)lines.push(icon('alert','icon icon-alert')+' <span>'+over.length+' overdue and still open: '+over.map(p=>esc(p.name)).join(', ')+'. Submit, extend, or archive them.</span>');
+ lines.push(icon('chart')+' <span>'+projects.length+' projects · '+building+' building · '+submitted+' submitted · average health '+(projects.length?Math.round(projects.reduce((s,p)=>s+health(p),0)/projects.length):0)+'/100.</span>');
  return lines}
 function paintAI(){$('insights').innerHTML=aiInsights().map(x=>'<p>'+x+'</p>').join('')}
 function askAI(){let q=$('ask').value.toLowerCase(),now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
@@ -321,16 +337,16 @@ function focusList(){let now=Date.now();
 function renderFocus(){let list=focusList(),el=$('focusStrip');if(!el)return;
  if(!list.length){let next=[...projects].filter(p=>new Date(p.deadline_utc)>Date.now()&&!['won','lost','archived'].includes(p.status))
    .sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc))[0];
-  el.innerHTML=next?`<article class="focuscard"><span class="badge b-submitted">nothing due &lt;48h ✓</span><h3>${esc(next.name)}</h3>
+  el.innerHTML=next?`<article class="focuscard"><span class="badge b-submitted">${icon('check-circle','icon icon-sm')} nothing due &lt;48h</span><h3>${esc(next.name)}</h3>
    <div class="count ${cd(new Date(next.deadline_utc)).urg}" data-deadline="${next.deadline_utc}">${cd(new Date(next.deadline_utc)).label}</div>
-   <small>next up · health ${health(next)} · ${esc(next.status)}</small><p><button class="alt" onclick="editP('${esc(next.id)}')">✏️ Edit</button></p></article>`
-   :'<p><small>No open projects. Load the seed demo or add one.</small></p>';return}
+   <small>next up · health ${health(next)} · ${esc(next.status)}</small><p><button class="alt" onclick="editP('${esc(next.id)}')">${icon('pencil','icon icon-sm')} Edit</button></p></article>`
+   :projects.length?'<p><small>No open projects right now.</small></p>':`<article class="focuscard"><span class="badge b-building">starts empty</span><h3>No projects yet</h3><p>Add your first deadline, or explore with the optional sample demo.</p><p><button onclick="addProject()">${icon('plus')} Add project</button> <button class="alt" onclick="seed()">${icon('layers')} Sample demo</button></p></article>`;return}
  el.innerHTML=list.map(p=>`<article class="focuscard ${p.bucket}"><span class="badge ${p.bucket=='due-48h'?'b-high':'b-critical'}">${p.bucket=='overdue'?'overdue':p.bucket=='due-24h'?'due <24h':'due <48h'}</span>
   <span class="badge">health ${health(p)}</span><h3>${esc(p.name)}</h3>
   <div class="healthbar"><i style="width:${health(p)}%"></i></div>
   <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div>
   <small>${esc(p.kind)} · ${esc(p.status)} · ${esc(p.priority)}${(p.tags||[]).map(t=>' · #'+esc(t)).join('')}</small>
-  <p>${esc(p.notes||p.prize||'')}</p><button class="alt" onclick="editP('${esc(p.id)}')">✏️ Edit</button></article>`).join('')}
+  <p>${esc(p.notes||p.prize||'')}</p><button class="alt" onclick="editP('${esc(p.id)}')">${icon('pencil','icon icon-sm')} Edit</button></article>`).join('')}
 /* Templates (mirror app_core.TEMPLATES) */
 const TEMPLATES={'hackathon-72h':{label:'Hackathon 72h',kind:'hackathon',status:'building',priority:'high',offset_hours:72,tags:['hackathon','72h','submit-early'],notes:'72h sprint: hour 0-2 scope + repo, day 1 core loop, day 2 polish + demo video, final 6h submit buffer. Submit early, never at the buzzer.'},
  'bounty':{label:'Bounty',kind:'bounty',status:'registered',priority:'normal',offset_hours:168,tags:['bounty','proof','scope-check'],notes:'Read scope twice, test only in-scope targets, save proof (screenshots, request/response), write the report before the deadline rush.'},
@@ -342,7 +358,7 @@ async function applyTemplate(key){let t=TEMPLATES[key];if(!t)return;
   deadline_utc:new Date(Date.now()+t.offset_hours*36e5).toISOString(),url:'',prize:'',tags:[...t.tags],notes:t.notes};
  projects=[...projects,p];persist('template:'+key,p.name);editP(p.id)}
 /* Command palette Ctrl/Cmd+K (mirrors app_core.palette_search) */
-const PAL_ACTIONS=[['add','Add project','new deadline entry','add new create tambah'],['seed','Load seed demo','five real projects','seed demo sample'],
+const PAL_ACTIONS=[['add','Add project','new deadline entry','add new create tambah'],['seed','Load sample demo (optional)','four neutral sample projects','seed demo sample contoh optional'],
  ['template:hackathon-72h','Template: Hackathon 72h','deadline = now + 72h','template hackathon sprint'],['template:bounty','Template: Bounty','deadline = now + 7d','template bounty bug'],
  ['template:game-jam','Template: Game Jam','deadline = now + 48h','template game jam'],['view:cards','View: Cards','card grid','view cards'],
  ['view:table','View: Table','dense table','view table'],['view:timeline','View: Timeline','chronological','view timeline'],

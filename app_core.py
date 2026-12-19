@@ -235,7 +235,7 @@ def focus_strip(items, now=None, window_hours=48):
 
 PALETTE_ACTIONS=[
  {"id":"add","label":"Add project","hint":"new deadline entry","keywords":"add new create project tambah"},
- {"id":"seed","label":"Load seed demo","hint":"five real projects","keywords":"seed demo sample contoh"},
+ {"id":"seed","label":"Load sample demo (optional)","hint":"four neutral sample projects","keywords":"seed demo sample contoh optional"},
  {"id":"template:hackathon-72h","label":"Template: Hackathon 72h","hint":"deadline = now + 72h","keywords":"template hackathon 72 sprint"},
  {"id":"template:bounty","label":"Template: Bounty","hint":"deadline = now + 7d","keywords":"template bounty bug hunt"},
  {"id":"template:game-jam","label":"Template: Game Jam","hint":"deadline = now + 48h","keywords":"template game jam"},
@@ -266,10 +266,31 @@ def palette_search(items, query=""):
                 "project_id":p.get("id","")})
     return {"actions":actions,"projects":projects}
 
-SEED=[
- {"name":"Code Olympics Winter 2026","kind":"hackathon","status":"building","priority":"critical","deadline":"2026-12-22 01:00 WIB","url":"https://codeolympics.com/winter-2026/brief/","prize":"$300 lane gold","tags":["endurance","primary","submit-form-pending"],"notes":"PRIMARY: Deadline Ops (Endurance) built inside the 72h window. Next: keep the public repo and live demo current, resubmit final before 22 Dec 01:00 WIB."},
- {"name":"Codegeist Context Brief","kind":"hackathon","status":"building","priority":"high","deadline":"2026-12-23 03:00 WIB","url":"","prize":"","tags":["jira","mcp","devpost-pending"],"notes":"App deployed, MCP evidence + demo video done. Blocker: judge link and Devpost submit still unconfirmed — confirm before 23 Dec 03:00 WIB."},
- {"name":"Sentry Agent Tracing","kind":"hackathon","status":"building","priority":"normal","deadline":"2026-12-28 15:59 WIB","url":"","prize":"$1000","tags":["agent","tracing","dev-post"],"notes":"Instrumentation and trace replay done. Next: dashboard screenshot, then publish the DEV post."},
- {"name":"RUN Winter Jam","kind":"game-jam","status":"idea","priority":"normal","deadline":"2027-01-12 03:00 WIB","url":"","prize":"$20000 pool","tags":["snow","snow-surprise","concept-pending","editor-choice"],"notes":"Theme Snow Surprise is open; concept decision is Ilham's. Publish early to also enter the weekly Editor's Choice."},
- {"name":"HYPE CALL Cloud9 x JetBrains","kind":"hackathon","status":"submitted","priority":"high","deadline":"2027-01-13 02:00 WIB","url":"https://devpost.com/software/hype-call","prize":"$6000 best","tags":["booth","game","rev190-live"],"notes":"Submitted 5/5, rev190 live, trailer + workflow videos public. Watch only: winners 9 Feb 2027."},
-]
+
+def sample_seed(now=None):
+    """Neutral, optional demo data. The dashboard itself starts empty.
+
+    Deadlines are relative to load time so the sample stays alive whenever a
+    judge clicks it, instead of expiring on a fixed calendar date.
+    """
+    now = now or datetime.now(timezone.utc)
+    def at(hours):
+        return (now + timedelta(hours=hours)).astimezone(timezone.utc).isoformat()
+    return [
+        {"name":"Sample hackathon sprint","kind":"hackathon","status":"building","priority":"critical",
+         "deadline":at(30),"url":"","prize":"sample prize","tags":["sample","hackathon","submit-early"],
+         "notes":"Sample only: finish the core loop today, record the demo tomorrow, and submit with a buffer instead of at the buzzer."},
+        {"name":"Sample game jam entry","kind":"game-jam","status":"building","priority":"high",
+         "deadline":at(54),"url":"","prize":"","tags":["sample","game-jam","playable-first"],
+         "notes":"Sample only: keep the playable loop first, then theme polish, then export a web build and playtest it on a phone."},
+        {"name":"Sample bug bounty report","kind":"bounty","status":"registered","priority":"normal",
+         "deadline":at(24*7),"url":"","prize":"","tags":["sample","bounty","proof"],
+         "notes":"Sample only: read the scope twice, test only in-scope targets, save proof, and write the report before the rush."},
+        {"name":"Sample submitted showcase","kind":"hackathon","status":"submitted","priority":"normal",
+         "deadline":at(24*14),"url":"","prize":"","tags":["sample","submitted","demo"],
+         "notes":"Sample only: submission is already in; keep the public links current and watch for the results announcement."},
+    ]
+
+# Backwards-compatible name for tests/imports. This is optional demo data only;
+# a fresh dashboard (static or server) starts with zero projects.
+SEED = sample_seed()

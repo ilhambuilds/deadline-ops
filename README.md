@@ -9,9 +9,9 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-![Deadline Ops dashboard](docs/deadline-ops-no-login-desktop.png)
+![Deadline Ops empty dashboard](docs/deadline-ops-empty-desktop.png)
 
-![Command palette](docs/deadline-ops-palette-desktop.png)
+![Command palette](docs/deadline-ops-palette-empty-desktop.png)
 
 ## Run (one command)
 
@@ -19,9 +19,12 @@ browser UI → REST API → SQLite → hash-chained audit log.
 python3 server.py            # http://127.0.0.1:8765
 ```
 
-Standard library only. No install, no API keys. Click **Load seed demo** for
-five real projects. The same `index.html` also works as a static live demo
-(localStorage mode) when hosted without the API.
+Standard library only. No install, no API keys. The dashboard **starts
+empty** so you add your own deadlines first; **Load sample demo (optional)**
+adds four neutral, clearly labelled sample projects with deadlines relative
+to load time, without replacing your own projects. The same `index.html`
+also works as a static live demo (localStorage mode) when hosted without
+the API.
 
 ## Test (one command)
 
@@ -29,17 +32,17 @@ five real projects. The same `index.html` also works as a static live demo
 python3 -m unittest discover -s tests
 ```
 
-97 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+101 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
 CSV formula-injection escaping, health score, 48-hour conflict detector,
 ICS export escaping, PWA root-scope service worker, UI guards
 (self-hosted Inter variable font, no Google Fonts request, mobile blur off,
-focus/empty/skeleton states),
+focus/empty/skeleton states, professional inline SVG icons with no emoji icons),
 command-palette search, the three templates, Focus/Today bucketing and
-urgency sort, seed-data liveness (notes/tags on every entry,
-Code Olympics primary), and hardening regressions (out-of-range years,
+urgency sort, empty-by-default dashboard, neutral optional sample demo
+(relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
 corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
 
 ## What it does
@@ -69,7 +72,9 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
   from `/` (API responses are never cached)
 - **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole chain
 - **Stats API**: totals by status/kind/urgency, next deadline
-- **Seed demo** with real projects, idempotent
+- **Empty by default**: a fresh dashboard has zero projects and a clear
+  “Add your first project” state. The optional sample demo adds four neutral
+  sample projects, is idempotent, and never replaces your own projects
 - **Sidebar**: dashboard / focus / projects / add / audit / AI sections.
   Single-user local system — no account, no password, nothing to log into
 - **AI assistant (local, rule-based)**: answers next-deadline, critical,
@@ -79,8 +84,9 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
   black-blue-red gradient, Inter variable typography self-hosted from
   `fonts/` (48 KB woff2, OFL-1.1, cached by the service worker so the PWA
   stays offline-friendly with no Google Fonts request), 8px spacing, semantic status badges,
-  active sidebar indicator, skeleton and empty states,
-  visible focus rings, monospace countdowns, static gradient title, and
+  active sidebar indicator, skeleton and empty states, a professional
+  inline SVG icon system (stroke icons, no emoji icons), visible focus
+  rings, monospace countdowns, static gradient title, and
   the connected D+O alarm logo (`logo.webp`, with `favicon.png` for the browser icon). Backdrop
   blur is disabled on mobile so phones do not pay for the glass effect
 
@@ -102,10 +108,10 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
   │                                   │               palette · templates · CSV/ICS
   │                                   └─ SQLite (projects + hash-chained audit)
   └─ static mode : same file hosted alone ──► localStorage, identical rules
-                                             mirrored in JS (seed, health,
+                                             mirrored in JS (sample demo, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 97 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 101 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
@@ -115,9 +121,8 @@ behave the same. Zero dependencies — `python3 server.py` is the whole setup.
 ## Why this is an Endurance entry
 
 Endurance is shipping a complete system inside a fixed window and keeping it
-alive under deadline pressure. Deadline Ops is that, literally: it tracks the
-very deadlines its builder is racing (Code Olympics first in the seed data),
-it refuses ambiguous timezone input instead of guessing, it surfaces the
+alive under deadline pressure. Deadline Ops starts empty for the user's own
+deadlines, refuses ambiguous timezone input instead of guessing, surfaces the
 next 48 hours before they become a crunch (Focus strip + conflict detector),
 and every change lands in a hash-chained audit log that re-verifies itself.
 Complete means the whole loop works: create → countdown → focus → export
@@ -152,6 +157,9 @@ Complete means the whole loop works: create → countdown → focus → export
   client input errors are 400, unexpected failures are a generic 500.
 - Audit hash is tamper-evidence, not a signature.
 - Static demo mode stores data in the browser; server mode is authoritative.
+- A fresh static or server dashboard starts with zero projects. The optional
+  sample demo is neutral sample data only; loading it merges/upserts those
+  samples and does not replace projects the user added.
 
 ## AI use
 

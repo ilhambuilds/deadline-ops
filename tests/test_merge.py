@@ -1,7 +1,7 @@
 import json, os, pathlib, sys, unittest
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, '.')
-from app_core import validate_project, health_score, conflicts, to_ics, enrich, SEED
+from app_core import validate_project, health_score, conflicts, to_ics, enrich, sample_seed
 
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
 def proj(name, deadline, **kw):
@@ -24,9 +24,9 @@ class Health(unittest.TestCase):
 
 class Conflicts(unittest.TestCase):
     def test_seed_has_conflicts(self):
-        items = [validate_project(s) for s in SEED]
+        items = [validate_project(s) for s in sample_seed(NOW)]
         pairs = {(c["a"], c["b"]) for c in conflicts(items, now=NOW)}
-        self.assertIn(("Code Olympics Winter 2026", "Codegeist Context Brief"), pairs)
+        self.assertIn(("Sample hackathon sprint", "Sample game jam entry"), pairs)
     def test_far_apart_none(self):
         items = [proj("A", "2026-12-22 01:00 WIB"), proj("B", "2027-02-01 01:00 WIB")]
         self.assertEqual(conflicts(items, now=NOW), [])

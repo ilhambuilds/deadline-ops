@@ -15,6 +15,26 @@ class UiPolish(unittest.TestCase):
    self.assertIn(x,HTML)
  def test_mobile_blur_off_and_focus(self):
   self.assertIn("backdrop-filter:none!important",HTML);self.assertIn(":focus-visible",HTML)
+ def test_dashboard_starts_empty_sample_is_optional(self):
+  self.assertIn("return raw==null?[]:cleanStored(raw)",HTML)
+  self.assertIn("Your dashboard starts empty",HTML)
+  self.assertIn("Add your first project",HTML)
+  self.assertIn("Load sample demo (optional)",HTML)
+  self.assertIn("function sampleSeed()",HTML)
+  self.assertIn("Sample hackathon sprint",HTML)
+  self.assertIn("Your own projects are never replaced",HTML)
+ def test_legacy_seed_projects_are_not_shown(self):
+  self.assertIn("/^seed[0-4]$/",HTML)
+  for legacy in ("Code Olympics Winter 2026","Codegeist Context Brief","Sentry Agent Tracing","RUN Winter Jam","HYPE CALL Cloud9"):
+   self.assertNotIn(legacy,HTML)
+ def test_professional_svg_icons_no_emoji(self):
+  self.assertIn('class="icon-sprite"',HTML)
+  self.assertIn('<symbol id="i-bell"',HTML)
+  self.assertIn('<symbol id="i-target"',HTML)
+  self.assertIn("icon=(n,cls='icon')",HTML)
+  self.assertGreaterEqual(HTML.count('<use href="#i-'),20)
+  pictographs=[c for c in HTML if ord(c)>=0x2600]
+  self.assertEqual(pictographs,[])
  def test_empty_skeleton_semantic_sidebar(self):
   for x in ["Clear filters","skel","b-critical","b-submitted","paintNav","No account, no password","Strict timezones. Zero guessing."]:
    self.assertIn(x,HTML)

@@ -45,13 +45,13 @@ class T(unittest.TestCase):
  def test_partial(self): self.assertEqual(validate_project({"status":"building"},partial=True),{"status":"building"})
  def test_filter(self):
   items=[validate_project(s) for s in SEED]
-  self.assertEqual(len(filter_projects(items,status="building")),3)
-  self.assertEqual(len(filter_projects(items,q="hype")),1)
-  self.assertEqual(len(filter_projects(items,tag="snow")),1)
+  self.assertEqual(len(filter_projects(items,status="building")),2)
+  self.assertEqual(len(filter_projects(items,q="sprint")),1)
+  self.assertEqual(len(filter_projects(items,tag="playable-first")),1)
   self.assertEqual(len(filter_projects(items,kind="game-jam")),1)
  def test_sorted(self):
   items=[validate_project(s) for s in SEED]; out=filter_projects(items)
-  self.assertEqual(out[0]["name"],"Code Olympics Winter 2026")
+  self.assertEqual(out[0]["name"],"Sample hackathon sprint")
  def test_csv_roundtrip(self):
   items=[validate_project(s) for s in SEED]; back=from_csv(to_csv(items)); self.assertEqual(len(back),len(items))
   self.assertEqual(back[0]["name"],items[0]["name"])

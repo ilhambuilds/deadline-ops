@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 from app_core import (validate_project, filter_projects, to_csv, from_csv, audit_hash,
-                      SEED, enrich, conflicts, to_ics, TEMPLATES, apply_template,
+                      sample_seed, enrich, conflicts, to_ics, TEMPLATES, apply_template,
                       focus_strip, palette_search, partition_stored)
 
 DB = os.environ.get("DEADLINE_OPS_DB", "deadline_ops.db")
@@ -230,7 +230,7 @@ class H(BaseHTTPRequestHandler):
             data = self.json_body()
             if u.path == "/api/seed":
                 prepared = []
-                for s in SEED:
+                for s in sample_seed():
                     p = validate_project(s)
                     p["id"] = uuid.uuid5(uuid.NAMESPACE_URL, s["name"]).hex[:12]
                     enrich(p)  # prove renderable before any commit

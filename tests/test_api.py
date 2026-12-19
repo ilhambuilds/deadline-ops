@@ -15,8 +15,8 @@ def req(path,method="GET",data=None):
 class API(unittest.TestCase):
  def test_health(self): self.assertEqual(req("/api/health")[1]["ok"],True)
  def test_seed_and_list(self):
-  self.assertEqual(req("/api/seed","POST",{})[1]["seeded"],5)
-  s,j=req("/api/projects"); self.assertGreaterEqual(j["count"],5)
+  self.assertEqual(req("/api/seed","POST",{})[1]["seeded"],4)
+  s,j=req("/api/projects"); self.assertGreaterEqual(j["count"],4)
  def test_filter_api(self):
   s,j=req("/api/projects?status=building"); self.assertTrue(all(p["status"]=="building" for p in j["projects"]))
  def test_create_update_delete(self):
