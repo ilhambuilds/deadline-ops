@@ -1,7 +1,5 @@
 # Deadline Ops — Endurance
 
-[![tests](https://github.com/ilhambuilds/deadline-ops/actions/workflows/test.yml/badge.svg)](https://github.com/ilhambuilds/deadline-ops/actions/workflows/test.yml)
-
 **Discipline: Endurance** (Code Olympics Winter Championship 2026).
 
 A complete command center for a solo builder juggling hackathons, bounties,
@@ -36,7 +34,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-170 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+179 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -77,8 +75,11 @@ shape: 362 created, 362 present after restart, 8 interrupted-request errors,
 audit chain valid, integrity `ok`. Throughput is about 6 creates/second
 under this load — the honest trade-off of a single-user system where every
 write also appends to the hash-chained audit log; correctness under crash
-is the claim, not raw write speed. CI runs the full test suite, the
-self-check and a quick 2-cycle soak on Python 3.9–3.13 for every push.
+is the claim, not raw write speed. A GitHub Actions workflow (full test
+suite + self-check + quick 2-cycle soak on Python 3.9–3.13) is prepared in
+`docs/test-workflow.yml` (copy it to `.github/workflows/test.yml`); it still needs to be added through the GitHub
+web UI because the API tokens available here lack workflow permission
+(GitHub returns 403 for workflow files), so CI is not claimed as running yet.
 
 ## What it does
 
@@ -204,8 +205,9 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
                                              announcement parser, calendar,
                                              reminders, track tools, assistant)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 170 unittest cases over core logic, the HTTP API and UI guards
-.github/workflows/test.yml : CI — tests + self-check + quick soak, Python 3.9–3.13
+tests/ : 179 unittest cases over core logic, the HTTP API and UI guards
+docs/test-workflow.yml : prepared CI workflow (tests + self-check + quick soak,
+                             Python 3.9–3.13; add via GitHub web UI, see evidence note)
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and
@@ -264,8 +266,9 @@ deadline year poisoning the stored list, and missing CSRF guards); both are
 fixed here with regression tests, and the fake demo login Claude flagged as
 filler was removed rather than defended. A later Claude pass cloned the repo,
 re-ran the test suite and the soak itself, and suggested CI, a license and a
-longer multi-cycle soak with the numbers in the README; all three are done
-above, with the measured results rather than estimates. The Cards/Table/Timeline views, health score, conflict
+longer multi-cycle soak with the numbers in the README; the license and
+the measured multi-cycle soak are done above, and the CI workflow file is
+prepared but not yet enabled (workflow-permission limit, noted above). The Cards/Table/Timeline views, health score, conflict
 detector, ICS export, browser notifications and PWA ideas were suggested by
 Grok in a parallel draft Ilham requested; they were re-implemented here on the
 stdlib codebase with their own tests rather than copied, because that draft

@@ -49,6 +49,7 @@ def validate_project(p, partial=False):
         if k not in p and not partial: raise ValueError(f"{k} required")
         return p.get(k)
     name=req("name")
+    if "name" in p and p["name"] is None: raise ValueError("name required")
     if name is not None:
         name=str(name).strip()
         if not 1<=len(name)<=120: raise ValueError("name 1-120 chars")
@@ -66,11 +67,16 @@ def validate_project(p, partial=False):
         if pr not in PRIORITIES: raise ValueError(f"priority must be one of {sorted(PRIORITIES)}")
         out["priority"]=pr
     dl=req("deadline")
+    if "deadline" in p and p["deadline"] is None: raise ValueError("deadline required")
     if dl is not None: out["deadline_utc"]=parse_deadline(dl).isoformat()
     for k in ("url","prize","notes","owner"):
         if k in p:
+            if p[k] is None: raise ValueError(f"{k} must be text")
             v=str(p[k])[:2000]
-            if k=="url" and v and not v.lower().startswith(("https://","http://")): raise ValueError("url must start http:// or https://")
+            if k=="url":
+                v=v.strip()
+                if v and (any(c.isspace() or ord(c)<32 for c in v) or not v.lower().startswith(("https://","http://"))):
+                    raise ValueError("url must start http:// or https:// with no spaces")
             out[k]=v
         elif not partial: out[k]=""
     if "tags" in p:
@@ -87,7 +93,7 @@ def health_score(p, now=None):
     now=now or datetime.now(timezone.utc)
     if p.get("status")=="won": return 100
     if p.get("status") in ("lost","archived"): return 50
-    dl=datetime.fromisoformat(p["deadline_utc"]); hrs=(dl-now).total_seconds()/3600
+    dl=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc); hrs=(dl-now).total_seconds()/3600
     score=100
     if hrs<0: score-=45
     elif hrs<24: score-=25
@@ -120,7 +126,7 @@ def conflicts(items, window_hours=48, now=None):
     return out
 
 def _ics_escape(v):
-    return str(v or "").replace("\\","\\\\").replace(";","\\;").replace(",","\\,").replace("\r\n","\\n").replace("\n","\\n")
+    return str(v or "").replace("\\","\\\\").replace(";","\\;").replace(",","\\,").replace("\r\n","\\n").replace("\r","\\n").replace("\n","\\n")
 
 def to_ics(items, now=None):
     now=now or datetime.now(timezone.utc)
@@ -132,8 +138,9 @@ def to_ics(items, now=None):
                 f"DTSTAMP:{stamp}",f"DTSTART:{dl.strftime('%Y%m%dT%H%M%SZ')}",
                 f"SUMMARY:{_ics_escape(p['name'])}",
                 "DESCRIPTION:"+_ics_escape(f"{p.get('kind','')} · {p.get('status','')} · {p.get('prize','')} · {p.get('notes','')}")]
-        if str(p.get("url","")).lower().startswith(("https://","http://")):
-            lines.append(f"URL:{p['url']}")
+        url=str(p.get("url",""))
+        if url.lower().startswith(("https://","http://")) and not any(c.isspace() or ord(c)<32 for c in url):
+            lines.append(f"URL:{url}")
         for label,hours in [x for x in REMINDER_OFFSETS if x[0] in ("7d","48h","24h","1h")]:
             lines+=["BEGIN:VALARM","ACTION:DISPLAY",f"TRIGGER:{_ics_alarm_trigger(hours)}",
                     "DESCRIPTION:"+_ics_escape(f"Deadline in {label}: {p['name']}"),"END:VALARM"]
@@ -144,7 +151,7 @@ def to_ics(items, now=None):
 def enrich(p, now=None):
     q=dict(p); dl=datetime.fromisoformat(q["deadline_utc"])
     if dl.tzinfo is None: raise ValueError("stored deadline must include timezone")
-    _in_range(dl.astimezone(timezone.utc))
+    dl=_in_range(dl.astimezone(timezone.utc)); q["deadline_utc"]=dl.isoformat()
     q["zones"]=fmt_zones(dl); q["countdown"]=countdown(dl,now); q["health"]=health_score(q,now); return q
 
 def valid_stored_project(p):
@@ -188,6 +195,7 @@ def to_csv(items):
     return buf.getvalue()
 
 def from_csv(text):
+    if not isinstance(text,str): raise ValueError("csv must be text")
     if len(text)>1_000_000: raise ValueError("import too large")
     rows=list(csv.DictReader(io.StringIO(text)))
     if len(rows)>1000: raise ValueError("max 1000 rows")
@@ -228,7 +236,7 @@ def focus_strip(items, now=None, window_hours=48):
     now=now or datetime.now(timezone.utc); out=[]
     for p in items:
         if p.get("status") not in OPEN_STATUSES: continue
-        dl=datetime.fromisoformat(p["deadline_utc"]); hrs=(dl-now).total_seconds()/3600
+        dl=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc); hrs=(dl-now).total_seconds()/3600
         if hrs>window_hours: continue
         e=enrich(p,now); e["hours_left"]=round(hrs,1)
         e["bucket"]="overdue" if hrs<0 else "due-24h" if hrs<24 else "due-48h"
@@ -427,7 +435,7 @@ def calendar_month(items, year, month, zone="WIB"):
     first_weekday,days=_cal.monthrange(year,month)  # Monday=0
     by_day={}
     for p in sorted(items,key=lambda x:x["deadline_utc"]):
-        local=datetime.fromisoformat(p["deadline_utc"])+timedelta(hours=ZONES[zone])
+        local=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc)+timedelta(hours=ZONES[zone])
         if local.year==year and local.month==month:
             e=enrich(p); e["local_time"]=local.strftime("%H:%M")+" "+zone
             by_day.setdefault(local.day,[]).append(e)
@@ -456,7 +464,7 @@ def reminders(items, now=None, offsets=None):
     out=[]
     for p in items:
         if p.get("status") not in OPEN_STATUSES: continue
-        dl=datetime.fromisoformat(p["deadline_utc"])
+        dl=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc)
         for label,hours in chosen:
             at=dl-timedelta(hours=hours)
             state="due" if at<=now<dl else "upcoming" if at>now else "passed"
@@ -476,6 +484,7 @@ def _ics_alarm_trigger(hours):
 
 def from_ics(text):
     """Import VEVENTs as projects. DTSTART must carry Z or a TZID we know."""
+    if not isinstance(text,str): raise ValueError("ics must be text")
     if len(text)>1_000_000: raise ValueError("import too large")
     unfolded=re.sub(r"\r?\n[ \t]","",text)
     events=re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT",unfolded,re.S)
@@ -487,7 +496,7 @@ def from_ics(text):
             return (m.group(1) or "",m.group(2).strip()) if m else ("","")
         _,summary=field("SUMMARY"); params,dtstart=field("DTSTART")
         _,desc=field("DESCRIPTION"); _,url=field("URL")
-        summary=summary.replace("\\,"," ,").replace("\\;",";").replace("\\n"," ").strip()
+        summary=summary.replace("\\,",",").replace("\\;",";").replace("\\n"," ").strip()
         if not summary or not dtstart: raise ValueError("ICS event needs SUMMARY and DTSTART")
         m=re.match(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$",dtstart)
         if not m: raise ValueError("ICS DTSTART must be a datetime with timezone")
@@ -520,7 +529,7 @@ def precision_certificate(text):
     r = parse_announcement(text)
     dt = datetime.fromisoformat(r["deadline_utc"])
     wib = dt + timedelta(hours=ZONES["WIB"])
-    weekday = {"en": dt.strftime("%A"),
+    weekday = {"en": wib.strftime("%A"),
                "id": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][wib.weekday()]}
     cert = {"tool": "precision", "input": " ".join(str(text).split()),
             "verdict": "accepted", "deadline_utc": r["deadline_utc"],
@@ -571,6 +580,8 @@ def sprint_line_count(code, limit=300):
         raise ValueError("code text required")
     if len(code) > 200_000:
         raise ValueError("code too large (max 200000 chars)")
+    if isinstance(limit,bool) or (isinstance(limit,float) and not limit.is_integer()):
+        raise ValueError("limit must be a whole number")
     try:
         limit = int(limit)
     except (TypeError, ValueError):
@@ -640,6 +651,8 @@ def freestyle_prompt(seed="", count=1):
     compare a small set without losing reproducibility.
     """
     seed = str(seed or "deadline-ops").strip()[:120] or "deadline-ops"
+    if isinstance(count,bool) or (isinstance(count,float) and not count.is_integer()):
+        raise ValueError("count must be a whole number")
     try:
         count = int(count)
     except (TypeError, ValueError):
@@ -723,7 +736,7 @@ def calendar_week(items, anchor=None, zone="WIB"):
     for i in range(7):
         day=monday+timedelta(days=i); entries=[]
         for p in sorted(items,key=lambda x:x["deadline_utc"]):
-            lp=datetime.fromisoformat(p["deadline_utc"])+timedelta(hours=ZONES[zone])
+            lp=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc)+timedelta(hours=ZONES[zone])
             if lp.date()==day:
                 e=enrich(p); e["local_time"]=lp.strftime("%H:%M")+" "+zone; entries.append(e)
         days.append({"date":day.isoformat(),"weekday":day.strftime("%A"),"entries":entries,"count":len(entries)})
@@ -756,6 +769,8 @@ def audit_report(rows, action="", q=""):
     """Verify hash chain in detail + filter/count audit rows (dicts from DB)."""
     prev, broken = "GENESIS", None
     for i,r in enumerate(rows):
+        if not isinstance(r,dict):
+            broken={"index":i,"id":None,"reason":"audit entry is not an object"}; break
         try:
             detail=json.loads(r["detail"]) if isinstance(r["detail"],str) else r["detail"]
             e={"ts":r["ts"],"action":r["action"],"project_id":r["project_id"],"detail":detail}
@@ -774,7 +789,7 @@ def audit_report(rows, action="", q=""):
     filtered=[r for r in rows if isinstance(r,dict) and (not action or r.get("action")==action)
               and (not q or q.lower() in json.dumps(r,default=str).lower())]
     return {"chain_valid":broken is None,"broken_at":broken,"entries":len(rows),
-            "anchor":{"entries":len(rows),"head":prev if rows else "GENESIS"},
+            "anchor":{"entries":len(rows),"head":(rows[-1].get("hash") if rows and isinstance(rows[-1],dict) else "GENESIS")},
             "by_action":by_action,"filtered_count":len(filtered),
             "audit":list(reversed(filtered[-200:]))}
 
@@ -798,7 +813,7 @@ def assistant_answer(items, question, now=None):
                    "calendar this week, reminders due, audit status, track tools, or summary. "
                    "Bahasa Indonesia juga bisa: rencana hari ini, terdekat, bentrok, sehat, ringkas.",
                    ["try: plan today","try: rencana hari ini"])
-    if re.search(r"plan|today|rencana|hari ini|fokus|focus|prioritas|dulu",q):
+    if re.search(r"\bplan\b|today|rencana|hari ini|fokus|focus|prioritas|dulu",q):
         steps=[]
         if overdue: steps.append(f"1. Rescue overdue first: {', '.join(e['name'] for e in overdue[:3])} — submit, extend, or archive.")
         if crit: steps.append(f"{len(steps)+1}. Critical under 24h: {', '.join(e['name'] for e in crit)} — proof and links before polish.")
@@ -848,7 +863,7 @@ def assistant_answer(items, question, now=None):
                    r["actions"][:3],{"readiness":r["weighted_score"]})
     if re.search(r"export|backup|ics|csv|json|impor|import",q):
         return out("export","Export JSON/CSV/ICS from Quick Actions; ICS carries reminder alarms "
-                   "(14d to 30m). Import refuses ICS events without a known timezone.",
+                   "(7d, 48h, 24h, 1h). Import refuses ICS events without a known timezone.",
                    ["export ICS with alarms"])
     if re.search(r"next|terdekat|berikut",q):
         return out("next", f"Next deadline is {upcoming[0]['name']} in {upcoming[0]['countdown']['label']} "

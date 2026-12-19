@@ -114,7 +114,6 @@ class H(BaseHTTPRequestHandler):
                 origin = urlparse(value)
                 if origin.scheme not in ("http", "https") or origin.netloc.lower() != host.lower():
                     raise HttpError(403, "forbidden origin")
-                break
         if require_json:
             ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if ctype != "application/json":
@@ -254,6 +253,7 @@ class H(BaseHTTPRequestHandler):
         c = db()
         try:
             self.guard_write(require_json=True)
+            c.execute("BEGIN IMMEDIATE")
             data = self.json_body()
             if u.path == "/api/seed":
                 prepared = []
@@ -270,6 +270,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/import":
                 if not isinstance(data, dict):
                     raise ValueError("import body must be object")
+                if "projects" in data and not isinstance(data["projects"], list):
+                    raise ValueError("projects must be a list")
                 items = (from_ics(data["ics"]) if "ics" in data else from_csv(data["csv"]) if "csv" in data
                          else [validate_project(x) for x in data.get("projects", [])])
                 if len(items) > 1000:
@@ -337,6 +339,7 @@ class H(BaseHTTPRequestHandler):
         c = db()
         try:
             self.guard_write(require_json=True)
+            c.execute("BEGIN IMMEDIATE")
             pid = u.path.rsplit("/", 1)[-1]
             row = c.execute("SELECT data FROM projects WHERE id=?", (pid,)).fetchone()
             if not row:
@@ -365,6 +368,7 @@ class H(BaseHTTPRequestHandler):
         c = db()
         try:
             self.guard_write(require_json=False)
+            c.execute("BEGIN IMMEDIATE")
             pid = u.path.rsplit("/", 1)[-1]
             cur = c.execute("DELETE FROM projects WHERE id=?", (pid,))
             if not cur.rowcount:
