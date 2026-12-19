@@ -40,6 +40,10 @@ class UiPolish(unittest.TestCase):
   for x in ["Clear filters","skel","b-critical","b-submitted","paintNav","No account, no password","Strict timezones. Zero guessing."]:
    self.assertIn(x,HTML)
 
+ def test_mockup_typography_inter_no_mono_ui(self):
+  for x in ["Mockup typography",".hero h1{font-weight:700",".sidebar a{font-weight:500",".badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}",".count{font-family:var(--font);font-weight:700","-webkit-font-smoothing:antialiased"]:
+   self.assertIn(x,HTML)
+  self.assertIn("deadline-ops-v5",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
 
 class CleanDashboardUi(unittest.TestCase):
  def test_mockup_layout_without_copied_brand(self):

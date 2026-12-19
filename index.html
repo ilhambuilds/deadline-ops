@@ -238,6 +238,47 @@ html,body{overflow-x:clip}
 
 .tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:0 0 auto}
 @media(max-width:640px){.kbd-btn{display:none}}
+
+/* Mockup typography: Inter throughout, lighter weights like the clean UI mockup (no mono UI text) */
+body{font-weight:400;font-size:15px;line-height:1.5;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-optical-sizing:auto}
+button,input,select,textarea{font-weight:500;letter-spacing:-.01em}
+input,select,textarea{font-weight:400}
+.sidebar .brand{font-weight:700;font-size:20px;letter-spacing:-.025em}
+.brandtext small{font-weight:600;letter-spacing:.28em}
+.newdeadline{font-weight:600;font-size:15px}
+.sidebar a{font-weight:500;font-size:15px;color:rgba(248,250,252,.78)}
+.sidebar a.active{font-weight:600;color:#fff}
+.sidegroup{font-weight:600;letter-spacing:.18em}
+.sidecard b{font-weight:600}.sidecard p{font-weight:400}
+.topsearch input{font-size:15px}.topdate{font-weight:500}.filterbtn,.alltime{font-weight:500}
+.crumb{font-weight:400;letter-spacing:0}
+.hero h1{font-weight:700;font-size:clamp(40px,4.6vw,54px);letter-spacing:-.035em;line-height:1.05}
+.hero .sub{font-weight:400;letter-spacing:-.01em;color:rgba(248,250,252,.72)}
+.statlabel{font-weight:500;font-size:15px;color:rgba(248,250,252,.88)}
+.statnum{font-weight:700;font-size:32px;letter-spacing:-.03em}
+.statsub{font-weight:400}
+.tabs button{font-weight:500;font-size:15px}
+.tabs button[aria-selected="true"]{font-weight:600}
+.tabs-sort{font-weight:400}.tabs-sort b{font-weight:600}
+.railhead h3,.railtitle{font-weight:600;letter-spacing:-.02em}
+.qa b{font-weight:600;letter-spacing:-.01em}.qa small{font-weight:400}
+.up-empty b{font-weight:600}.up-empty p{font-weight:400}
+.empty-start h3{font-weight:700;font-size:28px;letter-spacing:-.03em}
+.empty-start p{font-weight:400;color:rgba(248,250,252,.72)}
+.empty-feats b{font-weight:600}.empty-feats small{font-weight:400}
+h2{font-weight:700;letter-spacing:-.03em}
+h3{font-weight:600;letter-spacing:-.02em}
+.big{font-weight:700;letter-spacing:-.03em}
+.badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}
+.badge{font-weight:500;letter-spacing:0}
+.tagline{font-weight:600;letter-spacing:.14em}
+.count{font-family:var(--font);font-weight:700;letter-spacing:-.03em}
+.zones{font-family:var(--font);font-weight:400;letter-spacing:0}
+th{font-weight:600;letter-spacing:.04em}
+.tl .when{font-weight:500}
+kbd{font-weight:500;letter-spacing:0}
+p,small{letter-spacing:-.01em}
+@media(max-width:640px){.hero h1{font-size:40px}.statnum{font-size:27px}.empty-start h3{font-size:26px}}
 </style></head><body><svg class="icon-sprite" aria-hidden="true"><defs><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol><symbol id="i-bug" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5" ry="7"/><path d="M12 6v14M7 10H3M7 16H3M17 10h4M17 16h4M8 5 5 2M16 5l3-3"/></symbol><symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2-1.5 3.5-3.4 3.5-1 0-1.8-.4-2.6-1.2L14.8 14H9.2L8 15.3c-.8.8-1.6 1.2-2.6 1.2C3.5 16.5 2 15 2 13a5 5 0 0 1 5-5z"/><path d="M7 11v4M5 13h4"/><path d="M16.5 11h.01M18.5 13h.01"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol><symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/><path d="m15 5 4 4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/></symbol><symbol id="i-timeline" viewBox="0 0 24 24"><path d="M5 4v16"/><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><path d="M11 7h9M11 17h6"/></symbol><symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v5l-4 2v-7z"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-8 8z"/><path d="M7.5 7.5h.01"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1.1 2.1H9.6c-.1-.9-.4-1.6-1.1-2.1A6 6 0 0 1 12 3z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol></defs></svg><button id="menuBtn" onclick="document.querySelector('.sidebar').classList.toggle('open')" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg> Menu</button>
 <nav class="sidebar" aria-label="Main menu"><div class="brand"><span class="logo logo-sm" role="img" aria-label="Deadline Ops DO alarm logo"></span><span class="brandtext">Deadline Ops<small>DEADLINE OS</small></span></div>
 <button type="button" class="newdeadline" onclick="addProject()"><svg class="icon" aria-hidden="true"><use href="#i-plus-circle"></use></svg> New Deadline</button>
