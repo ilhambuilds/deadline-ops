@@ -134,6 +134,9 @@ def to_ics(items, now=None):
                 "DESCRIPTION:"+_ics_escape(f"{p.get('kind','')} · {p.get('status','')} · {p.get('prize','')} · {p.get('notes','')}")]
         if str(p.get("url","")).lower().startswith(("https://","http://")):
             lines.append(f"URL:{p['url']}")
+        for label,hours in REMINDER_OFFSETS:
+            lines+=["BEGIN:VALARM","ACTION:DISPLAY",f"TRIGGER:{_ics_alarm_trigger(hours)}",
+                    "DESCRIPTION:"+_ics_escape(f"Deadline in {label}: {p['name']}"),"END:VALARM"]
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines)+"\r\n"
@@ -249,6 +252,10 @@ PALETTE_ACTIONS=[
  {"id":"notify","label":"Enable notifications","hint":"critical under 24h","keywords":"notification notify bell notifikasi"},
  {"id":"assistant","label":"Ask AI assistant","hint":"local rule-based","keywords":"ai assistant ask tanya"},
  {"id":"audit","label":"Go to audit log","hint":"hash chain","keywords":"audit log chain riwayat"},
+ {"id":"parse","label":"Parse announcement","hint":"paste event text, strict zone","keywords":"parse announcement pengumuman paste extract"},
+ {"id":"view:calendar","label":"View: Calendar","hint":"month grid WIB","keywords":"view calendar kalender month bulan"},
+ {"id":"reminders","label":"Reminder center","hint":"7d 48h 24h 1h","keywords":"reminder pengingat bell notify"},
+ {"id":"selfcheck","label":"System self-check","hint":"audit + integrity","keywords":"selfcheck health system soak integrity"},
 ]
 
 def palette_search(items, query=""):
@@ -294,3 +301,155 @@ def sample_seed(now=None):
 # Backwards-compatible name for tests/imports. This is optional demo data only;
 # a fresh dashboard (static or server) starts with zero projects.
 SEED = sample_seed()
+
+# --- Announcement parser: paste event text, get a strict deadline or a refusal ---
+MONTHS={**{m:i+1 for i,m in enumerate(["january","february","march","april","may","june","july","august","september","october","november","december"])},
+        **{m:i+1 for i,m in enumerate(["januari","februari","maret","april","mei","juni","juli","agustus","september","oktober","november","desember"])},
+        **{m:i+1 for i,m in enumerate(["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"])},
+        "sept":9,"des":12,"agu":8,"okt":10}
+WEEKDAYS={"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5,"sunday":6,
+          "senin":0,"selasa":1,"rabu":2,"kamis":3,"jumat":4,"sabtu":5,"minggu":6}
+AMBIGUOUS_ZONES={"CST","IST","BST","EST","PST","CET","GMT+7","LOCAL","LOCAL TIME"}
+
+def _ann_time(h,mi,ampm):
+    h,mi=int(h),int(mi)
+    if ampm:
+        a=ampm.lower().replace(".","")
+        if a in ("pm","pagi","siang","sore","malam") and h<12 and a!="pagi": h+=12
+        if a in ("am","pagi") and h==12: h=0
+    if not (0<=h<=23 and 0<=mi<=59): raise ValueError("invalid time in announcement")
+    return h,mi
+
+def parse_announcement(text, reference=None):
+    """Extract ONE deadline from announcement text (EN/ID) or refuse with a reason.
+
+    Never guesses: no timezone -> refusal, ambiguous slash date -> refusal,
+    weekday that disagrees with the calendar -> refusal, two different
+    deadlines -> refusal. Relative phrases need an explicit reference.
+    """
+    if not isinstance(text,str) or not text.strip(): raise ValueError("announcement text required")
+    if len(text)>20000: raise ValueError("announcement too large (max 20000 chars)")
+    t=" ".join(text.split()); low=t.lower()
+    for z in AMBIGUOUS_ZONES:
+        if re.search(r"\b"+re.escape(z.lower())+r"\b",low):
+            raise ValueError(f"ambiguous timezone '{z}' in announcement; use UTC/WIB/WITA/WIT or an offset")
+    found=[]  # (utc_dt, matched_text, trace)
+    def add(dt_utc,matched,trace):
+        _in_range(dt_utc)
+        if all(abs((dt_utc-f[0]).total_seconds())>0 for f in found): found.append((dt_utc,matched,trace))
+    # ISO / offset forms anywhere in text
+    for m in re.finditer(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2}|\s+(?:UTC|WIB|WITA|WIT))",t,re.I):
+        add(parse_deadline(m.group(0).replace("T"," ")),m.group(0),"ISO datetime with explicit zone")
+    # 22 Desember 2026 pukul 01.00 WIB / 21 Dec 2026 18:00 UTC / Dec 21, 2026 at 6:00 PM UTC
+    mon="|".join(sorted(MONTHS,key=len,reverse=True))
+    pat1=re.compile(r"(?:(\w+)[,]?\s+)?(\d{1,2})\s+("+mon+r")\.?\s+(\d{4})(?:\s*(?:pukul|jam|at|,)?\s*(\d{1,2})[:.](\d{2})\s*(am|pm|pagi|siang|sore|malam)?)?\s*(UTC|WIB|WITA|WIT)\b",re.I)
+    pat2=re.compile(r"(?:(\w+)[,]?\s+)?("+mon+r")\.?\s+(\d{1,2}),?\s+(\d{4})(?:\s*(?:at|,)?\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?)?\s*(UTC|WIB|WITA|WIT)\b",re.I)
+    for pat,order in ((pat1,"dmy"),(pat2,"mdy")):
+        for m in pat.finditer(t):
+            wd=m.group(1).lower() if m.group(1) and m.group(1).lower() in WEEKDAYS else None
+            if order=="dmy": day,mon_s,year=int(m.group(2)),m.group(3).lower(),int(m.group(4))
+            else: mon_s,day,year=m.group(2).lower(),int(m.group(3)),int(m.group(4))
+            if m.group(5) is None: raise ValueError("announcement date has no time; refusing to guess end-of-day")
+            h,mi=_ann_time(m.group(5),m.group(6),m.group(7)); zone=m.group(8).upper()
+            try: local=datetime(year,MONTHS[mon_s],day,h,mi)
+            except ValueError: raise ValueError("impossible calendar date in announcement") from None
+            if wd is not None and local.weekday()!=WEEKDAYS[wd]:
+                raise ValueError(f"weekday mismatch: {local.date()} is not {wd}")
+            add(local.replace(tzinfo=timezone(timedelta(hours=ZONES[zone]))).astimezone(timezone.utc),
+                m.group(0),f"named date + explicit {zone}"+(" + weekday verified" if wd else ""))
+    # relative: in 3 days / 3 hari lagi (needs reference + zone word)
+    rel=re.search(r"\b(?:in\s+(\d{1,3})\s+(days?|hours?)|(\d{1,3})\s+(hari|jam)\s+lagi)\b",low)
+    if rel and not found:
+        if reference is None: raise ValueError("relative deadline needs an explicit reference time")
+        n=int(rel.group(1) or rel.group(3)); unit=rel.group(2) or rel.group(4)
+        delta=timedelta(days=n) if unit.startswith(("day","hari")) else timedelta(hours=n)
+        add((reference+delta).astimezone(timezone.utc),rel.group(0),"relative phrase + explicit reference")
+    if not found:
+        if re.search(r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}",t):
+            raise ValueError("ambiguous numeric date in announcement (day/month order unknown); refusing to guess")
+        if re.search(r"\d{4}-\d{2}-\d{2}|\d{1,2}\s+(?:"+mon+r")|(?:"+mon+r")\.?\s+\d{1,2}",low):
+            raise ValueError("announcement date has no timezone; refusing to guess (add UTC/WIB/WITA/WIT)")
+        raise ValueError("no deadline found in announcement")
+    if len(found)>1:
+        raise ValueError("announcement contains multiple different deadlines; pick one explicitly")
+    dt,matched,trace=found[0]
+    kind="hackathon"
+    for k,words in (("game-jam",("game jam","gamejam")),("bounty",("bounty","bug bounty")),
+                    ("airdrop",("airdrop",)),("grant",("grant",))):
+        if any(w in low for w in words): kind=k; break
+    return {"deadline_utc":dt.isoformat(),"deadline_input":dt.strftime("%Y-%m-%d %H:%M UTC"),
+            "zones":fmt_zones(dt),"matched":matched,"trace":trace,"suggested_kind":kind,
+            "assumptions":["timezone taken only from the announcement text","one deadline per announcement"]}
+
+# --- Calendar + reminders ---
+def calendar_month(items, year, month, zone="WIB"):
+    """Group open+closed projects by calendar day in one display zone."""
+    if zone not in ZONES: raise ValueError(f"zone must be one of {sorted(ZONES)}")
+    if not (MIN_YEAR<=year<=MAX_YEAR and 1<=month<=12): raise ValueError("invalid calendar month")
+    import calendar as _cal
+    first_weekday,days=_cal.monthrange(year,month)  # Monday=0
+    by_day={}
+    for p in sorted(items,key=lambda x:x["deadline_utc"]):
+        local=datetime.fromisoformat(p["deadline_utc"])+timedelta(hours=ZONES[zone])
+        if local.year==year and local.month==month:
+            e=enrich(p); e["local_time"]=local.strftime("%H:%M")+" "+zone
+            by_day.setdefault(local.day,[]).append(e)
+    return {"year":year,"month":month,"zone":zone,"days_in_month":days,
+            "first_weekday":int(first_weekday),"by_day":{str(k):v for k,v in sorted(by_day.items())},
+            "count":sum(len(v) for v in by_day.values())}
+
+REMINDER_OFFSETS=[("7d",168),("48h",48),("24h",24),("1h",1)]
+def reminders(items, now=None, offsets=None):
+    """Due/upcoming reminder moments for open projects, most urgent first."""
+    now=now or datetime.now(timezone.utc)
+    chosen=[(l,h) for l,h in REMINDER_OFFSETS if offsets is None or l in offsets]
+    out=[]
+    for p in items:
+        if p.get("status") not in OPEN_STATUSES: continue
+        dl=datetime.fromisoformat(p["deadline_utc"])
+        for label,hours in chosen:
+            at=dl-timedelta(hours=hours)
+            state="due" if at<=now<dl else "upcoming" if at>now else "passed"
+            if state=="passed": continue
+            out.append({"project_id":p.get("id",""),"name":p["name"],"offset":label,
+                        "remind_at":at.isoformat(),"deadline_utc":p["deadline_utc"],
+                        "state":state,"hours_left":round((dl-now).total_seconds()/3600,1),
+                        "health":health_score(p,now)})
+    return sorted(out,key=lambda r:(0 if r["state"]=="due" else 1,r["remind_at"],r["health"]))
+
+def _ics_alarm_trigger(hours):
+    return f"-P{hours//24}D" if hours%24==0 else f"-PT{hours}H"
+
+def from_ics(text):
+    """Import VEVENTs as projects. DTSTART must carry Z or a TZID we know."""
+    if len(text)>1_000_000: raise ValueError("import too large")
+    unfolded=re.sub(r"\r?\n[ \t]","",text)
+    events=re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT",unfolded,re.S)
+    if len(events)>1000: raise ValueError("max 1000 events")
+    out=[]
+    for ev in events:
+        def field(name):
+            m=re.search(r"^"+name+r"(?:;([^:\r\n]*))?:([^\r\n]*)",ev,re.M)
+            return (m.group(1) or "",m.group(2).strip()) if m else ("","")
+        _,summary=field("SUMMARY"); params,dtstart=field("DTSTART")
+        _,desc=field("DESCRIPTION"); _,url=field("URL")
+        summary=summary.replace("\\,"," ,").replace("\\;",";").replace("\\n"," ").strip()
+        if not summary or not dtstart: raise ValueError("ICS event needs SUMMARY and DTSTART")
+        m=re.match(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$",dtstart)
+        if not m: raise ValueError("ICS DTSTART must be a datetime with timezone")
+        y,mo,d,h,mi,sec=(int(m.group(i)) for i in range(1,7))
+        if m.group(7): zone="UTC"
+        else:
+            tz=re.search(r"TZID=([^;:]+)",params)
+            zone=tz.group(1).upper() if tz else ""
+            if zone not in ZONES:
+                raise ValueError("ICS DTSTART timezone missing or unknown; refusing to guess")
+        try: local=datetime(y,mo,d,h,mi,sec)
+        except ValueError: raise ValueError("impossible ICS date") from None
+        dl=local.replace(tzinfo=timezone(timedelta(hours=ZONES[zone]))).astimezone(timezone.utc)
+        out.append(validate_project({"name":summary[:120],"kind":"other","status":"registered",
+            "priority":"normal","deadline":dl.isoformat(),
+            "url":url if url.lower().startswith(("https://","http://")) else "",
+            "notes":desc.replace("\\n"," ")[:2000],"tags":["ics-import"]}))
+    if not out: raise ValueError("no VEVENT found in ICS")
+    return out

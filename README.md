@@ -9,9 +9,9 @@ browser UI → REST API → SQLite → hash-chained audit log.
 **Live demo:** https://deadline-ops-d71.pages.dev/
 (static localStorage mode; run the server below for the full API + SQLite system)
 
-![Deadline Ops empty dashboard](docs/deadline-ops-clean-desktop.png)
+![Deadline Ops empty dashboard](docs/deadline-ops-advanced-desktop.png)
 
-![Deadline Ops clean mobile dashboard](docs/deadline-ops-clean-mobile.png)
+![Deadline Ops clean mobile dashboard](docs/deadline-ops-advanced-mobile.png)
 
 ## Run (one command)
 
@@ -32,7 +32,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-104 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+126 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -40,7 +40,10 @@ CSV formula-injection escaping, health score, 48-hour conflict detector,
 ICS export escaping, PWA root-scope service worker, UI guards
 (self-hosted Inter variable font, no Google Fonts request, mobile blur off,
 focus/empty/skeleton states, professional inline SVG icons with no emoji icons),
-command-palette search, the three templates, Focus/Today bucketing and
+command-palette search, the three templates, announcement parsing (EN/ID,
+weekday-verified, ambiguous/no-zone refusal), calendar month grouping,
+reminder offsets, ICS VALARM + ICS import refusal, self-check and
+crash-recovery soak, Focus/Today bucketing and
 urgency sort, empty-by-default dashboard, neutral optional sample demo
 (relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
 corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
@@ -65,9 +68,24 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
   and completeness (missing URL/notes/tags); average health in stats + AI
 - **Conflict detector**: warns when open deadlines land within 48 hours and
   names which one to focus first (earlier deadline; lower health breaks ties)
-- **Import / export** JSON, CSV and **ICS calendar** (1 MB / 1000-row caps)
+- **Announcement parser**: paste event text (English/Indonesian) and get one
+  strict deadline with a four-zone table and trace, or an honest refusal for
+  no timezone, ambiguous slash dates, wrong weekdays or multiple deadlines;
+  one click fills the add form. `POST /api/parse-announcement`
+- **Calendar view**: month grid grouped by WIB day (API: `/api/calendar`),
+  prev/next month, click a chip to edit
+- **Reminder center**: 7d / 48h / 24h / 1h offsets you can toggle, due and
+  upcoming list, dismiss, opt-in browser alerts, and the same offsets as
+  VALARM alarms inside every exported ICS (`/api/reminders`)
+- **Import / export** JSON, CSV and **ICS calendar** (1 MB / 1000-row caps);
+  ICS import refuses events whose DTSTART has no known timezone
 - **Browser notifications** (opt-in): critical deadlines under 24h, once per
   project per day, only after the user grants permission
+- **Self-check + soak**: `python3 server.py --selfcheck` verifies SQLite
+  integrity, the audit chain + anchor, parser conversion/refusal and ICS
+  alarms; `python3 scripts/soak.py` hammers concurrent writes, kills the
+  server with SIGKILL mid-flight, restarts and re-verifies integrity, the
+  audit chain and zero corrupt rows, printing measured JSON
 - **PWA**: root-scope service worker + manifest, offline shell when served
   from `/` (API responses are never cached)
 - **Audit log** with SHA-256 hash chain; `/api/audit` re-verifies the whole chain
@@ -98,7 +116,8 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
 `GET /api/projects?q=&status=&kind=&tag=&urgency=` · `POST /api/projects` ·
 `PUT /api/projects/:id` · `DELETE /api/projects/:id` · `POST /api/seed` ·
 `POST /api/import` · `GET /api/export.json|csv|ics` · `GET /api/stats` · `GET /api/focus` · `GET /api/templates` ·
-`POST /api/templates/:key` · `GET /api/palette?q=` ·
+`POST /api/templates/:key` · `GET /api/palette?q=` · `POST /api/parse-announcement` ·
+`GET /api/calendar?year=&month=&zone=` · `GET /api/reminders` · `GET /api/selfcheck` ·
 `GET /api/audit` · `GET /api/health`
 
 ## Architecture
@@ -108,13 +127,14 @@ index.html  (single file, no build step) + fonts/ (self-hosted Inter woff2)
   ├─ server mode : fetch /api/* ──► server.py (stdlib http.server, 127.0.0.1)
   │                                   ├─ app_core.py  validation · zones · countdown
   │                                   │               health · conflicts · focus
-  │                                   │               palette · templates · CSV/ICS
+  │                                   │               palette · templates · CSV/ICS · parser
+  │                                   │               calendar · reminders
   │                                   └─ SQLite (projects + hash-chained audit)
   └─ static mode : same file hosted alone ──► localStorage, identical rules
                                              mirrored in JS (sample demo, health,
                                              conflicts, focus, palette, templates)
 sw.js + manifest.webmanifest : root-scope PWA, API responses never cached
-tests/ : 104 unittest cases over core logic, the HTTP API and UI guards
+tests/ : 126 unittest cases over core logic, the HTTP API and UI guards
 ```
 
 One core, two runtimes: the Python `app_core.py` is the source of truth and

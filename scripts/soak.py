@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Crash-recovery soak: concurrent writes, kill -9 mid-flight, restart, verify.
+
+Usage: python3 scripts/soak.py [--seconds 10] [--workers 8] [--quick]
+Prints measured JSON only (no invented numbers). Stdlib only.
+"""
+import argparse, json, os, signal, sqlite3, subprocess, sys, tempfile, threading, time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def req(port, method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, method=method,
+                               headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=10) as resp:
+        return resp.status, json.loads(resp.read() or b"{}")
+
+def start(port, dbpath):
+    env = {**os.environ, "DEADLINE_OPS_DB": dbpath}
+    p = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py"), "--port", str(port)],
+                         cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(100):
+        try:
+            req(port, "GET", "/api/health"); return p
+        except Exception:
+            time.sleep(0.05)
+    p.kill(); raise RuntimeError("server did not start")
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seconds", type=float, default=10)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--port", type=int, default=18777)
+    ap.add_argument("--quick", action="store_true", help="2s / 4 workers (test mode)")
+    a = ap.parse_args()
+    seconds = 2 if a.quick else a.seconds
+    workers = 4 if a.quick else a.workers
+    tmp = tempfile.mkdtemp(prefix="deadline-ops-soak-")
+    dbpath = os.path.join(tmp, "soak.db")
+    stats = {"created": 0, "reads": 0, "errors": 0}
+    lock = threading.Lock(); stop = threading.Event()
+    proc = start(a.port, dbpath)
+    def worker(n):
+        i = 0
+        while not stop.is_set():
+            try:
+                req(a.port, "POST", "/api/projects",
+                    {"name": f"soak-{n}-{i}", "kind": "hackathon", "status": "building",
+                     "priority": "normal", "deadline": "2027-01-01 00:00 UTC", "tags": ["soak"]})
+                with lock: stats["created"] += 1
+                req(a.port, "GET", "/api/stats")
+                with lock: stats["reads"] += 1
+            except Exception:
+                with lock: stats["errors"] += 1
+                time.sleep(0.05)
+            i += 1
+    threads = [threading.Thread(target=worker, args=(n,), daemon=True) for n in range(workers)]
+    t0 = time.time()
+    for t in threads: t.start()
+    time.sleep(seconds)
+    proc.send_signal(signal.SIGKILL)  # crash mid-write, no graceful shutdown
+    proc.wait(timeout=10)
+    stop.set()
+    for t in threads: t.join(timeout=5)
+    proc2 = start(a.port, dbpath)
+    try:
+        _, audit = req(a.port, "GET", "/api/audit")
+        _, projects = req(a.port, "GET", "/api/projects")
+        _, check = req(a.port, "GET", "/api/selfcheck")
+    finally:
+        proc2.terminate(); proc2.wait(timeout=10)
+    conn = sqlite3.connect(dbpath)
+    integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+    journal = conn.execute("PRAGMA journal_mode").fetchone()[0]
+    conn.close()
+    result = {"seconds": round(time.time() - t0, 2), "workers": workers, **stats,
+              "projects_after_restart": projects["count"], "corrupt_skipped": projects["corrupt_skipped"],
+              "audit_chain_valid": audit["chain_valid"], "audit_entries": audit["anchor"]["entries"],
+              "sqlite_integrity": integrity, "journal_mode": journal, "selfcheck_ok": check["ok"]}
+    result["ok"] = (integrity == "ok" and audit["chain_valid"] and check["ok"]
+                    and projects["corrupt_skipped"] == 0 and stats["created"] > 0)
+    print(json.dumps(result, indent=2))
+    return 0 if result["ok"] else 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())

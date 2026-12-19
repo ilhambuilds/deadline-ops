@@ -17,13 +17,13 @@ class UiPolish(unittest.TestCase):
   self.assertIn("backdrop-filter:none!important",HTML);self.assertIn(":focus-visible",HTML)
  def test_dashboard_starts_empty_sample_is_optional(self):
   self.assertIn("return raw==null?[]:cleanStored(raw)",HTML)
-  self.assertIn("Your dashboard starts empty",HTML)
+  self.assertIn("You don't have any deadlines",HTML)
   self.assertIn("Create your first deadline",HTML)
   self.assertIn("No deadlines",HTML)
   self.assertIn("Load sample demo (optional)",HTML)
   self.assertIn("function sampleSeed()",HTML)
   self.assertIn("Sample hackathon sprint",HTML)
-  self.assertIn("Your own projects are never replaced",HTML)
+  self.assertIn("btn-red\" onclick=\"addProject()\">${icon('plus')} Create your first deadline",HTML)
  def test_legacy_seed_projects_are_not_shown(self):
   self.assertIn("/^seed[0-4]$/",HTML)
   for legacy in ("Code Olympics Winter 2026","Codegeist Context Brief","Sentry Agent Tracing","RUN Winter Jam","HYPE CALL Cloud9"):
@@ -43,7 +43,7 @@ class UiPolish(unittest.TestCase):
  def test_mockup_typography_inter_no_mono_ui(self):
   for x in ["Mockup typography",".hero h1{font-weight:700",".sidebar a{font-weight:500",".badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}",".count{font-family:var(--font);font-weight:700","-webkit-font-smoothing:antialiased"]:
    self.assertIn(x,HTML)
-  self.assertIn("deadline-ops-v6",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
+  self.assertIn("deadline-ops-v7",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
 
  def test_mockup_background_and_font_scale(self):
   for x in ["Mockup background and font","background:radial-gradient(720px 340px at 31% 7%","rgba(145,6,28,.72)","linear-gradient(180deg,#00030f","body{font-size:14px",".hero h1{font-size:clamp(38px,3.4vw,46px);font-weight:680",".sidebar a{display:flex;width:100%;font-size:14px;font-weight:450"]:
