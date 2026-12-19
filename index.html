@@ -29,7 +29,7 @@ button:hover{filter:brightness(1.12)}button.alt{background:rgba(255,255,255,.14)
 .grid{display:grid;content-visibility:auto;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px}
 .badge{font-family:var(--mono);font-size:12px;letter-spacing:.02em;display:inline-block;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);margin:2px}
 label.badge{font-family:var(--font);cursor:pointer;padding:11px 13px;border-radius:13px;font-size:15px;font-weight:750}
-.critical{color:#fca5a5}.soon{color:#fde68a}.ok{color:#86efac}.overdue{color:#f87171}
+.critical{color:#fca5a5}.soon{color:#fde68a}.ok{color:#86efac}.overdue{color:#f87171}.done{color:#86efac}
 .count{font-family:var(--mono);font-size:32px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:10px 0 4px}
 .zones{font-family:var(--mono);font-size:14px;color:var(--muted);line-height:1.55;font-variant-numeric:tabular-nums}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}textarea{grid-column:1/-1;min-height:76px}
@@ -417,7 +417,7 @@ body[data-page="dashboard"] .dashgrid>.page-slot>.deadlines-panel{height:100%}
 <span class="tabs-sort">Sort: <b>Newest</b></span></div><div class="toolbar" id="toolbar"><input id="q" placeholder="Search projects, tags, notes…" oninput="render()">
 <select id="fstatus" onchange="render()"><option value="">All status</option></select>
 <select id="fkind" onchange="render()"><option value="">All kinds</option></select>
-<select id="furg" onchange="render()"><option value="">All urgency</option><option>overdue</option><option>critical</option><option>soon</option><option>ok</option></select>
+<select id="furg" onchange="render()"><option value="">All urgency</option><option>overdue</option><option>critical</option><option>soon</option><option>ok</option><option>done</option></select>
 <label class="badge"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg> Import JSON/CSV/ICS <input type="file" id="imp" accept=".json,.csv,.ics" style="display:none"></label></div><h2 id="projects" class="sr-only"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-folder"></use></svg> Projects</h2>
 <div class="viewbtns" role="group" aria-label="Project view">
 <button type="button" data-view="cards" aria-pressed="true" onclick="setView('cards')"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg> Cards</button>
@@ -494,9 +494,11 @@ body[data-page="dashboard"] .dashgrid>.page-slot>.deadlines-panel{height:100%}
 </div>
 <div id="palette" role="dialog" aria-modal="true" aria-label="Command palette"><div class="palbox"><input id="palInput" placeholder="Search actions and projects… (try: template, export, code)" autocomplete="off"><div class="pallist" id="palList" role="listbox"></div><p><small><kbd>Ctrl</kbd>+<kbd>K</kbd> open · <kbd>Up</kbd><kbd>Down</kbd> move · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</small></p></div></div>
 <script>
-const Z={UTC:0,WIB:7,WITA:8,WIT:9};let projects=[],editing=null,api=false,auditLog=[],auditMeta=null;
+const Z={UTC:0,WIB:7,WITA:8,WIT:9};
+const ACTIONABLE=['idea','registered','building']; /* submitted/judging await results: never overdue/conflict/focus/reminder */let projects=[],editing=null,api=false,auditLog=[],auditMeta=null;
 const $=id=>document.getElementById(id), icon=(n,cls='icon')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"></use></svg>`, esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function parseDeadline(s){let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
+function parseDeadline(s){if(/^\d{4}-\d{2}-\d{2}(\s+(UTC|WIB|WITA|WIT)|Z|[+-]\d{2}:?\d{2})?$/i.test(String(s).trim()))throw Error('deadline needs a time; refusing to guess midnight (add HH:MM + timezone)');
+ let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|WIT)$/i);let d;
  if(m){let base=m[1].replace(' ','T');d=new Date(base+'Z');
   let c=base.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if(isNaN(d)||(c&&(d.getUTCFullYear()!=+c[1]||d.getUTCMonth()+1!=+c[2]||d.getUTCDate()!=+c[3]||d.getUTCHours()!=+c[4]||d.getUTCMinutes()!=+c[5])))throw Error('bad deadline');
@@ -504,20 +506,23 @@ function parseDeadline(s){let m=String(s).trim().match(/^(.+?)\s+(UTC|WIB|WITA|W
  else{d=new Date(s);if(isNaN(d)||!/(Z|[+-]\d\d:?\d\d)$/.test(String(s).trim()))throw Error('deadline must include timezone')}
  if(d.getUTCFullYear()<2000||d.getUTCFullYear()>2100)throw Error('deadline year must be 2000-2100');
  return d}
+function validUrl(u){return !u||(/^https?:\/\/[^\s\u0000-\u001f]+$/i.test(String(u).trim()))}
 function validStored(p){try{let d=new Date(p.deadline_utc);return !!(p&&p.name&&!isNaN(d)&&d.getUTCFullYear()>=2000&&d.getUTCFullYear()<=2100)}catch(e){return false}}
-function cleanStored(list){return Array.isArray(list)?list.filter(p=>validStored(p)&&!/^seed[0-4]$/.test(String(p.id))):[]}
+function cleanStored(list){return Array.isArray(list)?list.filter(p=>validStored(p)&&!/^seed[0-4]$/.test(String(p.id))).map(p=>({...p,url:validUrl(p.url)?String(p.url||'').trim():''})):[]}
 function loadStored(){let raw=JSON.parse(localStorage.getItem('deadlineOps')||'null');return raw==null?[]:cleanStored(raw)}
 function zones(d){return Object.entries(Z).map(([z,o])=>{let x=new Date(d.getTime()+o*36e5);return x.toISOString().slice(0,16).replace('T',' ')+' '+z}).join('<br>')}
-function cd(d){let s=Math.floor((d-Date.now())/1000),a=Math.abs(s),dd=Math.floor(a/86400),h=Math.floor(a%86400/3600),mi=Math.floor(a%3600/60),ss=a%60;
- return{label:(s<0?'-':'')+dd+'d '+[h,mi,ss].map(x=>String(x).padStart(2,'0')).join(':'),urg:s<0?'overdue':s<86400?'critical':s<259200?'soon':'ok'}}
+function cd(d,status){let s=Math.floor((d-Date.now())/1000),a=Math.abs(s),dd=Math.floor(a/86400),h=Math.floor(a%86400/3600),mi=Math.floor(a%3600/60),ss=a%60;
+ let urg=s<0?'overdue':s<86400?'critical':s<259200?'soon':'ok';
+ if(status&&!ACTIONABLE.includes(status))urg=s<0?'done':'ok';
+ return{label:(s<0?'-':'')+dd+'d '+[h,mi,ss].map(x=>String(x).padStart(2,'0')).join(':'),urg}}
 let view=localStorage.getItem('deadlineOpsView')||'cards';
 function health(p){if(p.status=='won')return 100;if(['lost','archived'].includes(p.status))return 50;
  let h=(new Date(p.deadline_utc)-Date.now())/36e5,sc=100;
- if(h<0)sc-=45;else if(h<24)sc-=25;else if(h<72)sc-=10;
- if(p.priority=='critical'&&p.status!='submitted')sc-=10;
+ if(ACTIONABLE.includes(p.status)){if(h<0)sc-=45;else if(h<24)sc-=25;else if(h<72)sc-=10;
+  if(p.priority=='critical')sc-=10}
  if(p.status=='idea')sc-=10;if(!p.url)sc-=5;if(!p.notes)sc-=5;if(!(p.tags||[]).length)sc-=5;
  return Math.max(0,Math.min(100,sc))}
-function conflictPairs(list){let open=list.filter(p=>!['won','lost','archived'].includes(p.status)).sort((a,b)=>a._d-b._d),out=[];
+function conflictPairs(list){let open=list.filter(p=>ACTIONABLE.includes(p.status)).sort((a,b)=>a._d-b._d),out=[];
  for(let i=0;i<open.length;i++)for(let j=i+1;j<open.length;j++){let gap=(open[j]._d-open[i]._d)/36e5;
   if(gap>48)break;if(open[j]._d>=Date.now())out.push([open[i],open[j],Math.round(gap*10)/10])}return out}
 function conflictFocus(c){let a=c[0],b=c[1];if(a._d.getTime()==b._d.getTime())return health(a)<=health(b)?a:b;return a._d<b._d?a:b}
@@ -546,10 +551,10 @@ async function load(){if(STATIC_HOST){api=false;projects=loadStored();auditLog=J
 function persist(action,name){if(api)return load();localStorage.setItem('deadlineOps',JSON.stringify(projects));
  auditLog.unshift({ts:new Date().toISOString(),action,detail:JSON.stringify({name})});localStorage.setItem('deadlineAudit',JSON.stringify(auditLog));render()}
 function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('fkind').value,fu=$('furg').value;
- let list=projects.map(p=>({...p,_d:new Date(p.deadline_utc),_c:cd(new Date(p.deadline_utc))}))
-  .filter(p=>(!fs||p.status==fs)&&(!fk||p.kind==fk)&&(!fu||p._c.urg==fu)&&(!q||JSON.stringify(p).toLowerCase().includes(q))&&(tabFilter=='all'||(tabFilter=='completed'?['submitted','won'].includes(p.status):tabFilter=='overdue'?p._d<Date.now()&&!['submitted','won','lost','archived'].includes(p.status):p._d>=Date.now()&&!['submitted','won','lost','archived'].includes(p.status))))
+ let list=projects.map(p=>({...p,_d:new Date(p.deadline_utc),_c:cd(new Date(p.deadline_utc),p.status)}))
+  .filter(p=>(!fs||p.status==fs)&&(!fk||p.kind==fk)&&(!fu||p._c.urg==fu)&&(!q||[p.name,p.kind,p.status,p.priority,p.prize,p.notes,p.owner,p.url,...(p.tags||[])].join(' ').toLowerCase().includes(q))&&(tabFilter=='all'||(tabFilter=='completed'?['submitted','won'].includes(p.status):tabFilter=='overdue'?p._d<Date.now()&&ACTIONABLE.includes(p.status):p._d>=Date.now()&&ACTIONABLE.includes(p.status))))
   .sort((a,b)=>a._d-b._d);
- let open=projects.filter(p=>!['submitted','won','lost','archived'].includes(p.status));
+ let open=projects.filter(p=>ACTIONABLE.includes(p.status));
  let dueSoon=open.filter(p=>{let h=(new Date(p.deadline_utc)-Date.now())/36e5;return h>=0&&h<=24*7}).length;
  let overdueN=open.filter(p=>new Date(p.deadline_utc)<Date.now()).length;
  let completedN=projects.filter(p=>['submitted','won'].includes(p.status)).length;
@@ -561,7 +566,7 @@ function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('f
  $('avgHealthBar').style.width=(avgH||0)+'%';
  let up=open.filter(p=>new Date(p.deadline_utc)>=Date.now()).sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc)).slice(0,3);
  document.querySelector('.deadlines-panel').classList.toggle('is-empty',!projects.length);
- $('upcomingRail').innerHTML=up.length?up.map(p=>`<div class="up-item"><div><b>${esc(p.name)}</b><small>${esc(p.kind)} · health ${health(p)}</small></div><span class="badge">${cd(new Date(p.deadline_utc)).label}</span></div>`).join('')
+ $('upcomingRail').innerHTML=up.length?up.map(p=>`<div class="up-item"><div><b>${esc(p.name)}</b><small>${esc(p.kind)} · health ${health(p)}</small></div><span class="badge">${cd(new Date(p.deadline_utc),p.status).label}</span></div>`).join('')
   :`<div class="up-empty"><div class="up-ring">${icon('calendar')}</div><b>Nothing upcoming</b><p>Deadlines you add will appear here.</p></div>`;
  let conf=conflictPairs(projects.map(p=>({...p,_d:new Date(p.deadline_utc)})));
  $('conflicts').innerHTML=conf.length?`<section class="panel conflict" style="margin-top:18px"><h2>${icon('alert','icon icon-lg')} Deadline conflicts <small>within 48 hours</small></h2>`+
@@ -574,18 +579,18 @@ function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('f
  $('grid').innerHTML=list.map(p=>`<article class="card"><div class="row"><h3>${esc(p.name)}</h3><span class="badge">health ${health(p)}</span></div>
  <div class="healthbar"><i style="width:${health(p)}%"></i></div>
  <span class="badge b-${esc(p.priority)}">${esc(p.priority)}</span><span class="badge">${esc(p.kind)}</span><span class="badge b-${esc(p.status)}">${esc(p.status)}</span>${(p.tags||[]).map(t=>`<span class="badge">#${esc(t)}</span>`).join('')}
- <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div><div class="zones">${zones(p._d)}</div>
+ <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}" data-status="${esc(p.status)}">${p._c.label}</div><div class="zones">${zones(p._d)}</div>
  <p>${esc(p.prize)} ${p.url?`· <a href="${esc(p.url)}" target="_blank" rel="noopener">${icon('external','icon icon-sm')} open</a>`:''}</p><p>${esc(p.notes)}</p>
  <button class="alt" onclick="editP('${esc(p.id)}')">${icon('pencil','icon icon-sm')} Edit</button> <button class="danger" onclick="delP('${esc(p.id)}')">${icon('trash','icon icon-sm')} Delete</button></article>`).join('')||emptyState();
  $('tableView').innerHTML=list.length?`<div class="tblwrap"><table><thead><tr><th>Project</th><th>Status</th><th>Health</th><th>Countdown</th><th>Deadline (WIB)</th><th>Prize</th><th></th></tr></thead><tbody>`+
   list.map(p=>`<tr><td><b>${esc(p.name)}</b><br><small>${esc(p.kind)} · ${esc(p.priority)}${(p.tags||[]).map(t=>' · #'+esc(t)).join('')}</small></td>
   <td>${esc(p.status)}</td><td>${health(p)}<div class="healthbar"><i style="width:${health(p)}%"></i></div></td>
-  <td class="count ${p._c.urg}" style="font-size:20px" data-deadline="${p.deadline_utc}">${p._c.label}</td>
+  <td class="count ${p._c.urg}" style="font-size:20px" data-deadline="${p.deadline_utc}" data-status="${esc(p.status)}">${p._c.label}</td>
   <td class="zones">${zones(p._d).split('<br>')[1]}</td><td>${esc(p.prize)}</td>
   <td><button class="alt" onclick="editP('${esc(p.id)}')">${icon('pencil','icon icon-sm')} Edit</button> <button class="danger" onclick="delP('${esc(p.id)}')">${icon('trash','icon icon-sm')} Delete</button></td></tr>`).join('')+'</tbody></table></div>':emptyState();
  $('timelineView').innerHTML=list.length?'<div class="tl">'+list.map(p=>`<article class="card"><div class="when">${zones(p._d).split('<br>')[1]} · health ${health(p)}</div>
   <div class="row"><h3>${esc(p.name)}</h3><span class="badge b-${esc(p.status)}">${esc(p.status)}</span></div>
-  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div><p>${esc(p.notes||p.prize||'')}</p></article>`).join('')+'</div>':emptyState();
+  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}" data-status="${esc(p.status)}">${p._c.label}</div><p>${esc(p.notes||p.prize||'')}</p></article>`).join('')+'</div>':emptyState();
  renderFocus();
  renderCalendar(list);
  renderReminders();
@@ -594,7 +599,7 @@ function render(){let q=$('q').value.toLowerCase(),fs=$('fstatus').value,fk=$('f
  renderAudit()}
 function renderAudit(){let el=$('audit');if(!el)return;let q=($('auditQ')?.value||'').toLowerCase(),act=$('auditAction')?.value||'';
  let list=auditLog.filter(a=>(!act||a.action==act)&&(!q||JSON.stringify(a).toLowerCase().includes(q)));
- if($('auditMeta'))$('auditMeta').innerHTML=auditMeta?'<p><small>chain '+(auditMeta.chain_valid?'valid':'BROKEN '+(auditMeta.broken_at?esc(auditMeta.broken_at.reason):''))+' · '+auditMeta.entries+' entries · anchor '+esc(String(auditMeta.anchor.head).slice(0,16))+'… · actions '+esc(JSON.stringify(auditMeta.by_action))+'</small></p>':'<p><small>Static audit mirror on this device; server mode verifies the full hash chain.</small></p>';
+ if($('auditMeta'))$('auditMeta').innerHTML=auditMeta?'<p><small>chain '+(auditMeta.chain_valid?'valid':'BROKEN '+(auditMeta.broken_at?esc(auditMeta.broken_at.reason):''))+' · '+auditMeta.entries+' entries · anchor '+esc(String(auditMeta.anchor.head).slice(0,16))+'… · actions '+esc(JSON.stringify(auditMeta.by_action))+'</small></p>':'<p><small>Static mode keeps a plain local audit list on this device (no hash chain); run server.py for the SHA-256 hash-chained audit log.</small></p>';
  el.innerHTML=list.slice(0,50).map(a=>`<div><small>${esc(a.ts)}</small> <b>${esc(a.action)}</b> ${esc(typeof a.detail=='string'?a.detail:JSON.stringify(a.detail))}</div>`).join('')||'<small>No audit entries match.</small>'}
 function exportAudit(){download('deadline-ops-audit.json',JSON.stringify(auditMeta||{audit:auditLog},null,2),'application/json')}
 for(let s of['idea','registered','building','submitted','judging','won','lost','archived'])$('fstatus').innerHTML+=`<option>${s}</option>`;
@@ -602,7 +607,8 @@ for(let s of['hackathon','bounty','airdrop','game-jam','grant','other'])$('fkind
 $('form').onsubmit=async e=>{e.preventDefault();let f=Object.fromEntries(new FormData(e.target));try{
  if(api){let r=await fetch(editing?'/api/projects/'+editing:'/api/projects',{method:editing?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)});
   if(!r.ok)throw Error((await r.json()).error);await load()}
- else{let p={...f,id:editing||Date.now()+'',deadline_utc:parseDeadline(f.deadline).toISOString(),tags:f.tags.split(',').map(x=>x.trim()).filter(Boolean)};
+ else{if(!validUrl(f.url))throw Error('url must start http:// or https:// with no spaces');
+  let p={...f,url:String(f.url||'').trim(),id:editing||Date.now()+'',deadline_utc:parseDeadline(f.deadline).toISOString(),tags:f.tags.split(',').map(x=>x.trim()).filter(Boolean)};
   projects=editing?projects.map(x=>x.id==editing?p:x):[...projects,p];persist(editing?'update':'create',p.name)}
  resetForm();navigate('deadlines')}catch(err){alert(err.message)}};
 function resetForm(){editing=null;$('form').reset()}
@@ -613,7 +619,7 @@ async function delP(id){if(!confirm('Delete project?'))return;if(api){await fetc
 async function seed(){if(api){await fetch('/api/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});load()}else{let byId=new Map(projects.map(p=>[p.id,p]));for(let p of sampleSeed())byId.set(p.id,p);projects=[...byId.values()];persist('seed','sample demo')}}
 function download(name,text,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 function exportJSON(){download('deadlines.json',JSON.stringify({projects},null,2),'application/json')}
-function exportCSV(){download('deadlines.csv','name,kind,status,priority,deadline,url,prize,tags,notes\n'+projects.map(p=>[p.name,p.kind,p.status,p.priority,p.deadline_utc,p.url||'',p.prize||'',(p.tags||[]).join(','),p.notes||''].map(x=>{x=String(x);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'}).join(',')).join('\n'),'text/csv')}
+function exportCSV(){download('deadlines.csv','name,kind,status,priority,deadline,url,prize,tags,notes,owner\n'+projects.map(p=>[p.name,p.kind,p.status,p.priority,p.deadline_utc,p.url||'',p.prize||'',(p.tags||[]).join(','),p.notes||'',p.owner||''].map(x=>{x=String(x);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'}).join(',')).join('\n'),'text/csv')}
 function icsEsc(v){return String(v||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')}
 function exportICS(){let stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
  let lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Deadline Ops//Endurance//EN','CALSCALE:GREGORIAN'];
@@ -621,7 +627,7 @@ function exportICS(){let stamp=new Date().toISOString().replace(/[-:]/g,'').spli
   lines.push('BEGIN:VEVENT','UID:'+icsEsc(p.id||p.name)+'@deadline-ops','DTSTAMP:'+stamp,
    'DTSTART:'+new Date(p.deadline_utc).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
    'SUMMARY:'+icsEsc(p.name),'DESCRIPTION:'+icsEsc(p.kind+' · '+p.status+' · '+(p.prize||'')+' · '+(p.notes||'')));
-  if(/^https?:\/\//i.test(p.url||''))lines.push('URL:'+p.url);
+  if(validUrl(p.url)&&p.url)lines.push('URL:'+String(p.url).trim());
   for(let [lab,trig] of [['7d','-P7D'],['48h','-P2D'],['24h','-P1D'],['1h','-PT1H']])
    lines.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:'+trig,'DESCRIPTION:'+icsEsc('Deadline in '+lab+': '+p.name),'END:VALARM');
   lines.push('END:VEVENT')}
@@ -635,34 +641,54 @@ function maybeNotify(force){if(!('Notification' in window)||Notification.permiss
  let today=new Date().toISOString().slice(0,10),seen={};
  try{seen=JSON.parse(localStorage.getItem('deadlineOpsNotified')||'{}')}catch(e){}
  for(let p of projects){let h=(new Date(p.deadline_utc)-Date.now())/36e5;
-  if(h>0&&h<24&&!['won','lost','archived','submitted'].includes(p.status)&&seen[p.id]!=today){
+  if(h>0&&h<24&&ACTIONABLE.includes(p.status)&&seen[p.id]!=today){
    new Notification('Deadline critical: '+p.name,{body:'Under 24 hours left ('+cd(new Date(p.deadline_utc)).label+'). Open Deadline Ops to act.'});
    seen[p.id]=today}}
  localStorage.setItem('deadlineOpsNotified',JSON.stringify(seen))}
+function icsUnescape(v){return String(v||'').replace(/\\(.)/g,(m,c)=>(c=='n'||c=='N')?'\n':c)}
+function naturalKey(p){return JSON.stringify([p.name,p.kind,p.status,p.priority,p.deadline_utc,p.url||'',p.prize||'',p.notes||'',p.owner||'',p.tags||[]])}
+function mergeImported(incoming){let ids=new Set(projects.map(p=>String(p.id))),keys=new Set(projects.map(naturalKey)),fresh=[],skipped=0;
+ for(let p of incoming){if(ids.has(String(p.id))||keys.has(naturalKey(p))){skipped++;continue}
+  ids.add(String(p.id));keys.add(naturalKey(p));fresh.push(p)}
+ projects=[...projects,...fresh];return{imported:fresh.length,skipped}}
 $('imp').onchange=async e=>{let file=e.target.files[0],text=await file.text();
  if(api){let body=file.name.endsWith('.csv')?{csv:text}:file.name.endsWith('.ics')?{ics:text}:JSON.parse(text);let r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)alert((await r.json()).error);navigate('deadlines');load();return}
- try{if(file.name.endsWith('.ics')){let evs=[...text.replace(/\r?\n[ \t]/g,'').matchAll(/BEGIN:VEVENT([\s\S]*?)END:VEVENT/g)];
+  let j=await r.json().catch(()=>({}));if(!r.ok)alert(j.error||'import failed');
+  else if(j.skipped_duplicates)alert('Imported '+j.imported+'; skipped '+j.skipped_duplicates+' duplicate(s) already present.');
+  navigate('deadlines');load();return}
+ try{let incoming;
+  if(file.name.endsWith('.ics')){let evs=[...text.replace(/\r?\n[ \t]/g,'').matchAll(/BEGIN:VEVENT([\s\S]*?)END:VEVENT/g)];
    if(!evs.length)throw Error('no VEVENT');
-   projects=[...projects,...evs.map((m,i)=>{let sum=(m[1].match(/^SUMMARY[^:]*:(.*)$/m)||[])[1];
+   incoming=evs.map((m,i)=>{let sum=(m[1].match(/^SUMMARY[^:]*:(.*)$/m)||[])[1];
     let dt=(m[1].match(/^DTSTART(?:;([^:\r\n]*))?:(\d{8}T\d{6})(Z)?$/m)||[]);
     if(!sum||!dt[2])throw Error('ICS event needs SUMMARY and DTSTART');
     let zone=dt[3]?'UTC':((dt[1]||'').match(/TZID=([^;:]+)/)||[])[1];
+    zone={'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'}[zone]||zone;
     if(!(zone in Z))throw Error('ICS timezone missing or unknown; refusing to guess');
+    let url=(m[1].match(/^URL[^:]*:(.*)$/m)||[])[1]||'';
+    if(url&&!validUrl(url.trim()))throw Error('url must start http:// or https:// with no spaces');
+    let desc=(m[1].match(/^DESCRIPTION[^:]*:(.*)$/m)||[])[1]||'';
     let b=dt[2],local=Date.UTC(+b.slice(0,4),+b.slice(4,6)-1,+b.slice(6,8),+b.slice(9,11),+b.slice(11,13),+b.slice(13,15));
-    return{id:'ics'+Date.now()+i,name:sum.replace(/\\,/g,',').slice(0,120),kind:'other',status:'registered',priority:'normal',
-     deadline_utc:new Date(local-Z[zone]*36e5).toISOString(),url:'',prize:'',tags:['ics-import'],notes:''}})];
-   persist('import',file.name);navigate('deadlines');return}
-  let j=JSON.parse(text);projects=cleanStored((j.projects||j).map((p,i)=>({...p,id:p.id||'imp'+i,deadline_utc:p.deadline_utc?parseDeadline(p.deadline_utc).toISOString():parseDeadline(p.deadline).toISOString()})));persist('import',file.name);navigate('deadlines')}
- catch(err){alert('Static demo imports JSON/ICS; run server.py for CSV import')}};
+    return{id:'ics'+Date.now()+i,name:icsUnescape(sum).trim().slice(0,120),kind:'other',status:'registered',priority:'normal',
+     deadline_utc:new Date(local-Z[zone]*36e5).toISOString(),url:url.trim(),prize:'',tags:['ics-import'],notes:icsUnescape(desc).slice(0,2000),owner:''}})}
+  else{let j=JSON.parse(text);let raw=j.projects||j;if(!Array.isArray(raw))throw Error('import JSON must contain a projects list');
+   incoming=raw.map((p,i)=>{if(!p||typeof p.name!='string'||!p.name.trim())throw Error('name required (text, 1-120 chars)');
+    if(p.url&&!validUrl(p.url))throw Error('url must start http:// or https:// with no spaces');
+    return{...p,id:p.id||'imp'+Date.now()+i,url:String(p.url||'').trim(),
+     deadline_utc:p.deadline_utc?parseDeadline(p.deadline_utc).toISOString():parseDeadline(p.deadline).toISOString()}});
+   incoming=cleanStored(incoming);if(incoming.length!=raw.length)throw Error('import contains an invalid project row')}
+  let r=mergeImported(incoming);
+  if(r.skipped)alert('Imported '+r.imported+'; skipped '+r.skipped+' duplicate(s) already present.');
+  persist('import',file.name);navigate('deadlines')}
+ catch(err){alert(err.message||'Static demo imports JSON/ICS; run server.py for CSV import')}};
 
 
 function aiInsights(){if(!projects.length)return [icon('inbox')+' <span><b>No projects yet.</b> Add your first deadline from the Projects page, or load the optional neutral sample demo to explore the dashboard.</span>'];let now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
- let next=sorted.find(p=>new Date(p.deadline_utc)>now),over=sorted.filter(p=>new Date(p.deadline_utc)<=now&&!['won','lost','archived'].includes(p.status));
- let crit=sorted.filter(p=>{let h=(new Date(p.deadline_utc)-now)/36e5;return h>0&&h<24});
+ let next=sorted.find(p=>ACTIONABLE.includes(p.status)&&new Date(p.deadline_utc)>now),over=sorted.filter(p=>ACTIONABLE.includes(p.status)&&new Date(p.deadline_utc)<=now);
+ let crit=sorted.filter(p=>{let h=(new Date(p.deadline_utc)-now)/36e5;return ACTIONABLE.includes(p.status)&&h>0&&h<24});
  let building=projects.filter(p=>p.status=='building').length,submitted=projects.filter(p=>p.status=='submitted').length;
  let lines=[];
- lines.push(next?icon('arrow-right')+' <span>Next: <b>'+esc(next.name)+'</b> in '+cd(new Date(next.deadline_utc)).label+' ('+esc(next.priority)+' priority).</span>':icon('clock')+' <span>No upcoming deadline.</span>');
+ lines.push(next?icon('arrow-right')+' <span>Next: <b>'+esc(next.name)+'</b> in '+cd(new Date(next.deadline_utc),next.status).label+' ('+esc(next.priority)+' priority).</span>':icon('clock')+' <span>No upcoming deadline.</span>');
  lines.push(crit.length?icon('alert','icon icon-alert')+' <span>'+crit.length+' critical under 24h: '+crit.map(p=>esc(p.name)).join(', ')+'. Act on these first.</span>':icon('check-circle','icon icon-ok')+' <span>Nothing critical under 24h.</span>');
  if(over.length)lines.push(icon('alert','icon icon-alert')+' <span>'+over.length+' overdue and still open: '+over.map(p=>esc(p.name)).join(', ')+'. Submit, extend, or archive them.</span>');
  lines.push(icon('chart')+' <span>'+projects.length+' projects · '+building+' building · '+submitted+' submitted · average health '+(projects.length?Math.round(projects.reduce((s,p)=>s+health(p),0)/projects.length):0)+'/100.</span>');
@@ -673,10 +699,10 @@ async function askAI(){let raw=$('ask').value;
  if(api){try{let r=await(await fetch('/api/assistant?q='+encodeURIComponent(raw))).json();
   $('answer').textContent=r.answer+(r.actions&&r.actions.length?' Actions: '+r.actions.join('; ')+'.':'');return}catch(e){}}
  let q=raw.toLowerCase(),now=Date.now(),sorted=[...projects].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc));
- let next=sorted.find(p=>new Date(p.deadline_utc)>now),crit=sorted.filter(p=>{let h=(new Date(p.deadline_utc)-now)/36e5;return h>0&&h<24});
- let over=sorted.filter(p=>new Date(p.deadline_utc)<=now&&!['won','lost','archived'].includes(p.status));
+ let next=sorted.find(p=>ACTIONABLE.includes(p.status)&&new Date(p.deadline_utc)>now),crit=sorted.filter(p=>{let h=(new Date(p.deadline_utc)-now)/36e5;return ACTIONABLE.includes(p.status)&&h>0&&h<24});
+ let over=sorted.filter(p=>ACTIONABLE.includes(p.status)&&new Date(p.deadline_utc)<=now);
  let a;
- if(/next|terdekat|berikut/.test(q))a=next?('Next deadline is '+next.name+' in '+cd(new Date(next.deadline_utc)).label+'.'):'No upcoming deadline.';
+ if(/next|terdekat|berikut/.test(q))a=next?('Next deadline is '+next.name+' in '+cd(new Date(next.deadline_utc),next.status).label+'.'):'No upcoming deadline.';
  else if(/critical|urgent|mendesak/.test(q))a=crit.length?('Critical under 24h: '+crit.map(p=>p.name).join(', ')+'.'):'Nothing critical under 24h.';
  else if(/overdue|lewat|telat/.test(q))a=over.length?('Overdue and still open: '+over.map(p=>p.name).join(', ')+'.'):'Nothing overdue.';
  else if(/conflict|bentrok|tabrak/.test(q)){let c=conflictPairs(sorted.map(p=>({...p,_d:new Date(p.deadline_utc)})));
@@ -691,7 +717,7 @@ async function askAI(){let raw=$('ask').value;
  else if(/submitted|submit/.test(q))a=projects.filter(p=>p.status=='submitted').length+' submitted: '+(projects.filter(p=>p.status=='submitted').map(p=>p.name).join(', ')||'none')+'.';
  else if(/summary|ringkas|status/.test(q))a=aiInsights().join(' ').replace(/<[^>]+>/g,'');
  else if(/plan|rencana|prioritas/.test(q)){let f=focusList();a=f.length?('Plan: focus '+f.map(p=>p.name+' ('+p.bucket+', health '+health(p)+')').join('; ')+'. Submit early, never at the buzzer.'):'Plan: no open deadline under 48h. Add your first deadline or load the sample demo.'}
- else if(/audit|hash|chain|riwayat/.test(q))a='Audit: every change is hash-chained. Open Audit log to filter, export the anchor, and see chain validity. Tamper-evidence, not a signature.';
+ else if(/audit|hash|chain|riwayat/.test(q))a='Audit: in server mode every change is SHA-256 hash-chained in SQLite and re-verified at /api/audit (tamper-evidence, not a signature). Static mode keeps a plain local list only.';
  else if(/parser|pengumuman|announcement/.test(q))a='Parser: paste EN/ID event text, Asia/Jakarta and UTC+7 work, explicit end-of-day works, ambiguous dates are refused with a repair hint.';
  else if(/export|backup|ics|csv/.test(q))a='Export JSON/CSV/ICS from Quick Actions; ICS carries 7d/48h/24h/1h alarms. Import refuses ICS without a known timezone.';
  else if(/help|bantuan|bisa apa/.test(q))a='Ask: plan today, next, critical, overdue, conflicts, health, calendar, reminders, audit, parser, track tools, summary.';
@@ -704,7 +730,7 @@ const PAGES={
  deadlines:{crumb:'My Deadlines',title:'My Deadlines',sub:'Every deadline you track, with strict timezones and a live countdown.'},
  focus:{crumb:'Focus / Today',title:'Focus / Today',sub:'Overdue and due within 48 hours, most urgent first.'},
  projects:{crumb:'Projects',title:'Projects',sub:'Add or edit a project. A deadline without a timezone is refused, never guessed.'},
- audit:{crumb:'Audit log',title:'Audit log',sub:'Hash-chained history and the system self-check, on their own page.'},
+ audit:{crumb:'Audit log',title:'Audit log',sub:'Audit history (hash-chained in server mode) and the system self-check, on their own page.'},
  ai:{crumb:'AI assistant',title:'AI assistant',sub:'Local rule-based answers from your own data. No API key, not an LLM.'},
  calendar:{crumb:'Calendar',title:'Calendar',sub:'Your deadlines on a month grid, grouped by WIB day.'},
  reminders:{crumb:'Reminders',title:'Reminders',sub:'14d to 30m reminders with escalation and snooze; core alarms ride inside exported ICS.'},
@@ -755,29 +781,29 @@ function navigate(page){
 function paintNav(){showPage(routeFromHash())}
 addEventListener('hashchange',paintNav);paintNav();$('todayLabel').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 localStorage.removeItem('deadlineOpsUser');
-function tick(){if(document.hidden)return;document.querySelectorAll('.count[data-deadline]').forEach(el=>{let c=cd(new Date(el.dataset.deadline));if(el.textContent!==c.label)el.textContent=c.label;let cls='count '+c.urg;if(el.className!==cls)el.className=cls})}
+function tick(){if(document.hidden)return;document.querySelectorAll('.count[data-deadline]').forEach(el=>{let c=cd(new Date(el.dataset.deadline),el.dataset.status);if(el.textContent!==c.label)el.textContent=c.label;let cls='count '+c.urg;if(el.className!==cls)el.className=cls})}
 if('serviceWorker' in navigator&&(location.pathname=='/'||location.pathname.endsWith('/index.html')))
  navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 /* Focus / Today: overdue + due <48h, urgency-sorted (mirrors app_core.focus_strip) */
 const PW={critical:0,high:1,normal:2,low:3};
 function focusList(){let now=Date.now();
- return projects.filter(p=>!['won','lost','archived'].includes(p.status))
-  .map(p=>({...p,_h:(new Date(p.deadline_utc)-now)/36e5,_c:cd(new Date(p.deadline_utc))}))
+ return projects.filter(p=>ACTIONABLE.includes(p.status))
+  .map(p=>({...p,_h:(new Date(p.deadline_utc)-now)/36e5,_c:cd(new Date(p.deadline_utc),p.status)}))
   .filter(p=>p._h<=48)
   .map(p=>({...p,bucket:p._h<0?'overdue':p._h<24?'due-24h':'due-48h'}))
   .sort((a,b)=>((a._h<0?0:1)-(b._h<0?0:1))||a._h-b._h||(PW[a.priority]-PW[b.priority])||health(a)-health(b))}
 function renderFocus(){let list=focusList(),el=$('focusStrip');if(!el)return;
- if(!list.length){let next=[...projects].filter(p=>new Date(p.deadline_utc)>Date.now()&&!['won','lost','archived'].includes(p.status))
+ if(!list.length){let next=[...projects].filter(p=>ACTIONABLE.includes(p.status)&&new Date(p.deadline_utc)>Date.now())
    .sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc))[0];
   el.innerHTML=next?`<article class="focuscard"><span class="badge b-submitted">${icon('check-circle','icon icon-sm')} nothing due &lt;48h</span><h3>${esc(next.name)}</h3>
-   <div class="count ${cd(new Date(next.deadline_utc)).urg}" data-deadline="${next.deadline_utc}">${cd(new Date(next.deadline_utc)).label}</div>
+   <div class="count ${cd(new Date(next.deadline_utc),next.status).urg}" data-deadline="${next.deadline_utc}" data-status="${esc(next.status)}">${cd(new Date(next.deadline_utc),next.status).label}</div>
    <small>next up · health ${health(next)} · ${esc(next.status)}</small><p><button class="alt" onclick="editP('${esc(next.id)}')">${icon('pencil','icon icon-sm')} Edit</button></p></article>`
    :projects.length?'<p><small>No open projects right now.</small></p>':`<article class="focuscard"><span class="badge b-building">starts empty</span><h3>No projects yet</h3><p>Add your first deadline, or explore with the optional sample demo.</p><p><button onclick="addProject()">${icon('plus')} Add project</button> <button class="alt" onclick="seed()">${icon('layers')} Sample demo</button></p></article>`;return}
  el.innerHTML=list.map(p=>`<article class="focuscard ${p.bucket}"><span class="badge ${p.bucket=='due-48h'?'b-high':'b-critical'}">${p.bucket=='overdue'?'overdue':p.bucket=='due-24h'?'due <24h':'due <48h'}</span>
   <span class="badge">health ${health(p)}</span><h3>${esc(p.name)}</h3>
   <div class="healthbar"><i style="width:${health(p)}%"></i></div>
-  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}">${p._c.label}</div>
+  <div class="count ${p._c.urg}" data-deadline="${p.deadline_utc}" data-status="${esc(p.status)}">${p._c.label}</div>
   <small>${esc(p.kind)} · ${esc(p.status)} · ${esc(p.priority)}${(p.tags||[]).map(t=>' · #'+esc(t)).join('')}</small>
   <p>${esc(p.notes||p.prize||'')}</p><button class="alt" onclick="editP('${esc(p.id)}')">${icon('pencil','icon icon-sm')} Edit</button></article>`).join('')}
 /* Templates (mirror app_core.TEMPLATES) */
@@ -863,6 +889,7 @@ function parseAnnouncementJS(text){
  let low=t.toLowerCase();
  if(!t)throw Error('announcement text required');
  if(/\b(cst|ist|bst|est|pst|cet)\b/.test(low))throw Error('ambiguous timezone in announcement; use UTC/WIB/WITA/WIT or an offset');
+ if(/\blocal time\b/.test(low)&&!/\b(utc|gmt|wib|wita|wit)\b/.test(low))throw Error("ambiguous timezone 'local time' in announcement; use UTC/WIB/WITA/WIT or an offset");
  let found=[];
  let add=(d,matched,trace)=>{if(d.getUTCFullYear()<2000||d.getUTCFullYear()>2100)throw Error('deadline year must be 2000-2100');
   if(!found.some(f=>f.d.getTime()==d.getTime()))found.push({d,matched,trace})};
@@ -876,7 +903,10 @@ function parseAnnouncementJS(text){
   let day,monS,year;if(pats[i+1]=='dmy'){day=+m[2];monS=m[3].toLowerCase();year=+m[4]}else{monS=m[2].toLowerCase();day=+m[3];year=+m[4]}
   if(m[5]===undefined)throw Error('announcement date has no time; refusing to guess end-of-day');
   let h=+m[5],mi=+m[6],ap=(m[7]||'').toLowerCase();
-  if(ap&&ap!='pagi'&&h<12)h+=12;if((ap=='am'||ap=='pagi')&&h==12)h=0;
+  if(ap){if(h<1||h>12)throw Error('invalid time in announcement');
+   if(ap=='pm'||ap=='siang'||ap=='sore'){if(h<12)h+=12}
+   else if(ap=='am'||ap=='pagi'){if(h==12)h=0}
+   else if(ap=='malam'){if(h==12)h=0;else if(h>=6)h+=12}}
   if(h>23||mi>59)throw Error('invalid time in announcement');
   let local=new Date(Date.UTC(year,MONTHS_JS[monS],day,h,mi));
   if(local.getUTCFullYear()!=year||local.getUTCMonth()!=MONTHS_JS[monS]||local.getUTCDate()!=day)
@@ -884,6 +914,7 @@ function parseAnnouncementJS(text){
   if(wd&&local.getUTCDay()!=WD_JS[wd])throw Error('weekday mismatch: that date is not '+wd);
   add(new Date(local-Z[m[8].toUpperCase()]*36e5),m[0],'named date + explicit '+m[8].toUpperCase()+(wd?' + weekday verified':''))}}
  if(!found.length){
+  if(/\d{4}-\d{2}-\d{2}\s+(?:UTC|WIB|WITA|WIT)\b/i.test(t))throw Error('announcement date has no time; refusing to guess midnight (add HH:MM)');
   if(/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(t))throw Error('ambiguous numeric date in announcement (day/month order unknown); refusing to guess');
   if(new RegExp('\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+(?:'+mon+')|(?:'+mon+')\\.?\\s+\\d{1,2}','i').test(t))
    throw Error('announcement date has no timezone; refusing to guess (add UTC/WIB/WITA/WIT)');
@@ -934,7 +965,7 @@ function renderCalendar(list){let el=$('calendarView');if(!el)return;
   cells+=`<div class="calcell${isToday?' today':''}"><div class="calnum">${d}</div>`+
    (byDay[d]||[]).map(p=>`<button type="button" class="calchip" onclick="editP('${esc(p.id)}')">${esc(new Date(p._d.getTime()+Z[calZone]*36e5).toISOString().slice(11,16))} ${esc(p.name)}</button>`).join('')+'</div>'}
  let monthList=Object.values(byDay).flat(),busiest=Object.entries(byDay).sort((a,b)=>b[1].length-a[1].length)[0];
- let conflictDays=Object.entries(byDay).filter(([d,v])=>v.filter(p=>!['won','lost','archived'].includes(p.status)).length>=2).map(([d])=>d);
+ let conflictDays=Object.entries(byDay).filter(([d,v])=>v.filter(p=>ACTIONABLE.includes(p.status)).length>=2).map(([d])=>d);
  el.innerHTML=`<div class="calhead"><button type="button" class="alt" onclick="moveCalendar(-1)">Prev</button>
   <b>${calCursor.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})}</b>
   <select aria-label="Calendar timezone" onchange="calZone=this.value;render()">${Object.keys(Z).map(z=>`<option ${z==calZone?'selected':''}>${z}</option>`).join('')}</select>
@@ -947,7 +978,7 @@ function enabledOffsets(){try{let v=JSON.parse(localStorage.getItem('deadlineOps
 function toggleOffset(label,on){let cur=new Set(enabledOffsets());on?cur.add(label):cur.delete(label);
  localStorage.setItem('deadlineOpsOffsets',JSON.stringify([...cur]));renderReminders()}
 function reminderList(){let now=Date.now(),enabled=new Set(enabledOffsets()),out=[];
- for(let p of projects){if(['won','lost','archived'].includes(p.status))continue;
+ for(let p of projects){if(!ACTIONABLE.includes(p.status))continue;
   let dl=new Date(p.deadline_utc).getTime();
   for(let [label,hours] of REM_OFFSETS){if(!enabled.has(label))continue;
    let at=dl-hours*36e5;if(at<=now&&now>=dl)continue;
@@ -1064,11 +1095,13 @@ function freestyleCreate(){if(!lastFreestyle)return;let f=$('form');
  f.tags.value='freestyle,'+lastFreestyle.seed;f.notes.value=lastFreestyle.prompt;
  navigate('projects');setTimeout(()=>f.name.focus(),60)}
 function enduranceJS(){let now=Date.now(),open=projects.filter(p=>!['won','lost','archived'].includes(p.status));
+ let act=projects.filter(p=>ACTIONABLE.includes(p.status));
  let avg=projects.length?Math.round(projects.reduce((a,p)=>a+health(p),0)/projects.length):null;
- let overdue=open.filter(p=>new Date(p.deadline_utc)<now).length;
- let sorted=[...open].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc)),conf=0;
+ let overdue=act.filter(p=>new Date(p.deadline_utc)<now).length;
+ let sorted=[...act].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc)),conf=0;
  for(let i=0;i<sorted.length;i++)for(let j=i+1;j<sorted.length;j++){
-  if((new Date(sorted[j].deadline_utc)-new Date(sorted[i].deadline_utc))/36e5>48)break;conf++}
+  if((new Date(sorted[j].deadline_utc)-new Date(sorted[i].deadline_utc))/36e5>48)break;
+  if(new Date(sorted[j].deadline_utc)>=now)conf++}
  let checks=[{name:'projects tracked',ok:projects.length>0,detail:projects.length+' project(s), '+open.length+' open'},
   {name:'nothing overdue',ok:overdue==0,detail:overdue+' overdue open project(s)'},
   {name:'no 48h conflicts',ok:conf==0,detail:conf+' conflict pair(s) within 48 hours'},
@@ -1083,7 +1116,7 @@ function enduranceJS(){let now=Date.now(),open=projects.filter(p=>!['won','lost'
  if(!actions.length)actions.push('No gaps: keep the next deadline in focus and submit early.');
  return{tool:'endurance',score,checks,actions,
   weakest:weakest?{name:weakest.name,health:health(weakest)}:null,
-  next_deadline:nxt?{name:nxt.name,countdown:cd(new Date(nxt.deadline_utc)).label}:null,
+  next_deadline:nxt?{name:nxt.name,countdown:cd(new Date(nxt.deadline_utc),nxt.status).label}:null,
   total:projects.length,open:open.length,avg_health:avg,
   conflicts:conf,overdue,verdict:score==100?'system holding together':'gaps to close before the deadline'}}
 async function enduranceTool(){try{let r;

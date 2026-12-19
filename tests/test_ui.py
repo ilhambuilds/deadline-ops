@@ -43,7 +43,7 @@ class UiPolish(unittest.TestCase):
  def test_mockup_typography_inter_no_mono_ui(self):
   for x in ["Mockup typography",".hero h1{font-weight:700",".sidebar a{font-weight:500",".badge,.tagline,th,.tl .when,kbd{font-family:var(--font)}",".count{font-family:var(--font);font-weight:700","-webkit-font-smoothing:antialiased"]:
    self.assertIn(x,HTML)
-  self.assertIn("deadline-ops-v12",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
+  self.assertIn("deadline-ops-v13",(pathlib.Path(__file__).parent.parent/"sw.js").read_text())
 
  def test_mockup_background_and_font_scale(self):
   for x in ["Mockup background and font","background:radial-gradient(720px 340px at 31% 7%","rgba(145,6,28,.72)","linear-gradient(180deg,#00030f","body{font-size:14px",".hero h1{font-size:clamp(38px,3.4vw,46px);font-weight:680",".sidebar a{display:flex;width:100%;font-size:14px;font-weight:450"]:
@@ -59,11 +59,27 @@ class CleanDashboardUi(unittest.TestCase):
  def test_minimal_icon_thin_wordmark(self):
   root=pathlib.Path(__file__).parent.parent
   self.assertTrue((root/"logo.webp").exists());self.assertTrue((root/"favicon.png").exists())
-  from PIL import Image;self.assertEqual(Image.open(root/"logo.webp").convert("RGBA").getpixel((0,0))[3],0);self.assertEqual(Image.open(root/"favicon.png").convert("RGBA").getpixel((0,0))[3],0)
+  # Stdlib-only alpha proof (CI has no Pillow): PNG corner pixel alpha via
+  # zlib (first pixel of row 0 is filter-independent), WebP VP8X alpha flag
+  # + ALPH chunk presence.
+  import struct,zlib
+  png=(root/"favicon.png").read_bytes()
+  self.assertEqual(png[:8],b"\x89PNG\r\n\x1a\n")
+  ihdr=struct.unpack(">IIBBBBB",png[16:29]);self.assertEqual(ihdr[2:4],(8,6))  # 8-bit RGBA
+  idat=b"";pos=8
+  while pos<len(png):
+   ln=struct.unpack(">I",png[pos:pos+4])[0];typ=png[pos+4:pos+8]
+   if typ==b"IDAT":idat+=png[pos+8:pos+8+ln]
+   pos+=12+ln
+  raw=zlib.decompress(idat);self.assertEqual(raw[4],0)  # corner alpha fully transparent
+  webp=(root/"logo.webp").read_bytes()
+  self.assertEqual(webp[:4],b"RIFF");self.assertEqual(webp[8:12],b"WEBP")
+  self.assertEqual(webp[12:16],b"VP8X");self.assertTrue(webp[20]&0x10)  # alpha flag
+  self.assertIn(b"ALPH",webp)
   for x in ["Thin wordmark",".sidebar .brand{font-weight:300",".brandtext{font-weight:300}","body,button,input,select,textarea{font-weight:350}","Deadline Ops minimal icon logo","Transparent logo + gradient thin wordmark","background-clip:text","linear-gradient(92deg,#7dd3fc"]:
    self.assertIn(x,HTML)
   self.assertIn("<small>ALWAYS ON TIME</small>",HTML);self.assertNotIn("DEADLINE "+"OS",HTML)
-  self.assertIn("deadline-ops-v12",(root/"sw.js").read_text())
+  self.assertIn("deadline-ops-v13",(root/"sw.js").read_text())
 
 class SeparateSidebarPages(unittest.TestCase):
  def test_every_sidebar_menu_is_its_own_page(self):
