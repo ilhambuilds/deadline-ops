@@ -1,5 +1,5 @@
 // Deadline Ops service worker — root scope, offline shell, API always network-first.
-const CACHE = 'deadline-ops-v8';
+const CACHE = 'deadline-ops-v9';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo.webp', '/favicon.png', '/fonts/inter-latin-wght-normal.woff2'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -108,7 +108,7 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
   active sidebar indicator, skeleton and empty states, a professional
   inline SVG icon system (stroke icons, no emoji icons), visible focus
   rings, monospace countdowns, static gradient title, and
-  the minimal D+O alarm-clock icon Ilham picked from the logo sheet (`logo.webp`, with `favicon.png` for the browser icon) beside a thin Inter wordmark. Backdrop
+  the minimal D+O alarm-clock icon Ilham picked from the logo sheet, black background removed so the transparent logo (`logo.webp`, with `favicon.png` for the browser icon) blends into the sidebar, beside a thin gradient Inter wordmark; UI text stays thin and colored to match. Backdrop
   blur is disabled on mobile so phones do not pay for the glass effect
 
 ## API
