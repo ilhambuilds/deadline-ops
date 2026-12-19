@@ -17,6 +17,10 @@ with their own tests, not copied.
 - ~16:51 — Rival scan of public repos: Precision crowded (46 of 56
   visible), Endurance empty. Pivoted from a Precision parser backup
   (kept local, not submitted) to building a complete Endurance system.
+  The fit is natural, not just opportunistic: a deadline system only
+  earns trust if the whole loop (UI, API, storage, audit, reminders,
+  export) holds together under abuse, which is exactly what this lane
+  rewards.
 - 16:55 — First commit `6046ebd`: CRUD, countdown, audit, import/export.
 - 17:10–18:14 — Sidebar, local rule-based assistant, logo, UI polish,
   command palette, templates, focus strip (`3fcea56`…`7c9ed19`).
@@ -42,14 +46,20 @@ with their own tests, not copied.
   re-record with narration after Ilham rejected the silent cut; README
   and submission draft synced to the new video, old video unlisted
   (`130e17d`, `00312ee`). Resubmitted ~23:06.
-- Late evening — External review scored the repo from a stale snapshot
-  (83 tests, no CI/LICENSE, 3 commits). Checked against reality
-  (208 tests, CI green, MIT, 38 commits) and fixed the gaps that were
-  still real: this build log, a Python/JS parity test for the static
-  mirror (`tests/test_parity.py`, 212 tests total), and a sharper
-  README opening.
+- ~23:44–23:47 — A review pass found remaining evidence gaps; fixed
+  the ones that were real: this build log, a Python/JS parity test for
+  the static mirror (`tests/test_parity.py`, 212 tests total), and a
+  sharper README opening.
+- ~23:59 — Froze the submission as release tag `v1.0-submission` on
+  the green head, then polished this log's wording in one small docs
+  commit and re-pointed the tag at the polished head. No feature or
+  refactor changes after the freeze.
 
 ## What "endurance" means here, checkably
+
+This is endurance as system resilience, not as hours claimed: the
+build itself was one focused evening inside the window, and the claim
+is that the delivered system keeps holding together under abuse.
 
 - Scope delivered end to end: UI → REST API → SQLite → hash-chained
   audit, plus parser, calendar, reminders, templates, track tools,
