@@ -90,8 +90,13 @@ def main():
               "projects_after_restart": projects["count"], "corrupt_skipped": projects["corrupt_skipped"],
               "audit_chain_valid": audit["chain_valid"], "audit_entries": audit["anchor"]["entries"],
               "sqlite_integrity": integrity, "journal_mode": journal, "selfcheck_ok": check["ok"]}
+    # Every client-counted create must survive the kill cycles. >= (not ==)
+    # because a create can commit server-side while its response is lost to
+    # the SIGKILL, so survivors may exceed the client count, never trail it.
+    result["created_survived"] = projects["count"] >= stats["created"]
     result["ok"] = (integrity == "ok" and audit["chain_valid"] and check["ok"]
-                    and projects["corrupt_skipped"] == 0 and stats["created"] > 0)
+                    and projects["corrupt_skipped"] == 0 and stats["created"] > 0
+                    and result["created_survived"])
     print(json.dumps(result, indent=2))
     return 0 if result["ok"] else 1
 
