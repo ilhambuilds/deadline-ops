@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deadline Ops — Endurance dashboard. Stdlib only: python3 server.py [--port 8765]"""
-import argparse, json, os, sqlite3, sys, uuid
+import argparse, json, os, re, sqlite3, sys, uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -10,7 +10,8 @@ from app_core import (validate_project, filter_projects, to_csv, from_csv, audit
                       calendar_month, reminders, from_ics, precision_certificate,
                       sprint_line_count, freestyle_prompt, endurance_readiness,
                       verify_certificate_detail, calendar_week, assistant_answer,
-                      audit_report, precision_refusal, parse_deadline)
+                      audit_report, precision_refusal, parse_deadline,
+                      conflict_count, ACTIONABLE_STATUSES)
 
 DB = os.environ.get("DEADLINE_OPS_DB", "deadline_ops.db")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -172,14 +173,23 @@ class H(BaseHTTPRequestHandler):
                 items = [enrich(p) for p in projects]
                 by = lambda k: {x: sum(1 for i in items if i[k] == x)
                                 for x in sorted({i[k] for i in items})}
+                conf_total = conflict_count(projects)
+                conf_list = conflicts(projects, limit=100)
+                focus = focus_strip(projects)
+                now = datetime.now(timezone.utc)
+                upcoming = [i for i in items if i["status"] in ACTIONABLE_STATUSES
+                            and i["countdown"]["seconds"] >= 0]
                 return self.send_json({
                     "total": len(items), "corrupt_skipped": corrupt,
                     "by_status": by("status"), "by_kind": by("kind"),
                     "urgency": {x: sum(1 for i in items if i["countdown"]["urgency"] == x)
-                                for x in ["overdue", "critical", "soon", "ok"]},
-                    "conflicts": conflicts(projects), "focus": focus_strip(projects),
+                                for x in ["overdue", "critical", "soon", "ok", "done"]},
+                    "conflicts": conf_list, "conflicts_total": conf_total,
+                    "conflicts_truncated": conf_total > len(conf_list),
+                    "focus": focus[:100], "focus_total": len(focus),
+                    "focus_truncated": len(focus) > 100,
                     "avg_health": round(sum(i["health"] for i in items) / len(items)) if items else None,
-                    "next": min(items, key=lambda i: i["deadline_utc"], default=None)})
+                    "next": min(upcoming, key=lambda i: i["deadline_utc"], default=None)})
             if u.path in ("/api/audit", "/api/audit/export.json"):
                 allrows = [dict(r) for r in c.execute("SELECT * FROM audit ORDER BY id")]
                 report = audit_report(allrows, q.get("action", ""), q.get("q", ""))
@@ -223,9 +233,12 @@ class H(BaseHTTPRequestHandler):
                 if q.get("view") == "week":
                     anchor = parse_deadline(q["date"]) if q.get("date") else now
                     return self.send_json(calendar_week(projects, anchor, q.get("zone", "WIB")))
+                try:
+                    year = int(q.get("year", now.year)); month = int(q.get("month", now.month))
+                except ValueError:
+                    raise ValueError("year and month must be numbers") from None
                 return self.send_json(calendar_month(
-                    projects, int(q.get("year", now.year)), int(q.get("month", now.month)),
-                    q.get("zone", "WIB")))
+                    projects, year, month, q.get("zone", "WIB")))
             if u.path == "/api/assistant":
                 return self.send_json(assistant_answer(projects, q.get("q", "")))
             if u.path == "/api/reminders":
@@ -272,22 +285,61 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("import body must be object")
                 if "projects" in data and not isinstance(data["projects"], list):
                     raise ValueError("projects must be a list")
-                items = (from_ics(data["ics"]) if "ics" in data else from_csv(data["csv"]) if "csv" in data
-                         else [validate_project(x) for x in data.get("projects", [])])
+                if "ics" in data:
+                    raw_ids = [None] * 1000
+                    items = from_ics(data["ics"])
+                elif "csv" in data:
+                    raw_ids = [None] * 1000
+                    items = from_csv(data["csv"])
+                else:
+                    raw = data.get("projects", [])
+                    raw_ids = []
+                    for x in raw:
+                        if not isinstance(x, dict):
+                            raise ValueError("each imported project must be an object")
+                        if "id" in x and x["id"] is not None and not isinstance(x["id"], str):
+                            raise ValueError("id must be text")
+                        raw_ids.append(x.get("id"))
+                    items = [validate_project(x) for x in raw]
                 if len(items) > 1000:
                     raise ValueError("max 1000")
-                for p in items:
-                    p["id"] = uuid.uuid4().hex[:12]
+                # Dedupe: re-importing the same export is a no-op, reported
+                # as skipped_duplicates. A row is a duplicate when its id
+                # already exists, or when every content field matches an
+                # existing/earlier row (natural key). New rows keep a valid
+                # exported id so export -> import round-trips identity.
+                existing, _ = load_projects(c)
+                seen_ids = {p["id"] for p in existing}
+                def natural_key(p):
+                    return json.dumps({k: p.get(k) for k in
+                                       ("name", "kind", "status", "priority", "deadline_utc",
+                                        "url", "prize", "notes", "owner", "tags")},
+                                      sort_keys=True)
+                seen_keys = {natural_key(p) for p in existing}
+                fresh, skipped = [], 0
+                for p, raw_id in zip(items, raw_ids):
                     enrich(p)  # all-or-nothing: validate before saving any row
-                for p in items:
+                    if (raw_id and raw_id in seen_ids) or natural_key(p) in seen_keys:
+                        skipped += 1
+                        continue
+                    if raw_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", raw_id):
+                        p["id"] = raw_id
+                    else:
+                        p["id"] = uuid.uuid4().hex[:12]
+                    seen_ids.add(p["id"]); seen_keys.add(natural_key(p))
+                    fresh.append(p)
+                for p in fresh:
                     save(c, p)
-                audit(c, "import", "", {"count": len(items)})
+                audit(c, "import", "", {"count": len(fresh), "skipped_duplicates": skipped})
                 c.commit()
-                return self.send_json({"imported": len(items)})
+                return self.send_json({"imported": len(fresh),
+                                       "skipped_duplicates": skipped})
             if u.path.startswith("/api/templates/"):
                 key = u.path.rsplit("/", 1)[-1]
                 name = (data or {}).get("name", "") if isinstance(data, dict) else ""
-                p = validate_project(apply_template(key, name=str(name)[:120]))
+                if not isinstance(name, str):
+                    raise ValueError("name must be text")
+                p = validate_project(apply_template(key, name=name[:120]))
                 p["id"] = uuid.uuid4().hex[:12]
                 out = enrich(p)
                 save(c, p)
@@ -299,17 +351,22 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError("body must be object")
                 ref = None
                 if data.get("reference"):
-                    from app_core import parse_deadline
-                    ref = parse_deadline(str(data["reference"]))
-                return self.send_json(parse_announcement(str(data.get("text", "")), reference=ref))
+                    ref = parse_deadline(data["reference"])
+                if not isinstance(data.get("text", ""), str):
+                    raise ValueError("text must be text")
+                return self.send_json(parse_announcement(data.get("text", ""), reference=ref))
             if u.path == "/api/tools/precision":
                 if not isinstance(data, dict):
                     raise ValueError("body must be object")
-                return self.send_json(precision_certificate(str(data.get("text", ""))))
+                if not isinstance(data.get("text", ""), str):
+                    raise ValueError("text must be text")
+                return self.send_json(precision_certificate(data.get("text", "")))
             if u.path == "/api/tools/precision/refusal":
                 if not isinstance(data, dict):
                     raise ValueError("body must be object")
-                return self.send_json(precision_refusal(str(data.get("text", ""))))
+                if not isinstance(data.get("text", ""), str):
+                    raise ValueError("text must be text")
+                return self.send_json(precision_refusal(data.get("text", "")))
             if u.path == "/api/tools/precision/verify":
                 if not isinstance(data, dict):
                     raise ValueError("body must be object")
@@ -317,8 +374,10 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/tools/sprint":
                 if not isinstance(data, dict):
                     raise ValueError("body must be object")
+                if not isinstance(data.get("code", ""), str):
+                    raise ValueError("code must be text")
                 return self.send_json(sprint_line_count(
-                    str(data.get("code", "")), data.get("limit", 300)))
+                    data.get("code", ""), data.get("limit", 300)))
             if u.path == "/api/projects":
                 p = validate_project(data)
                 p["id"] = uuid.uuid4().hex[:12]
@@ -339,8 +398,11 @@ class H(BaseHTTPRequestHandler):
         c = db()
         try:
             self.guard_write(require_json=True)
+            m = re.fullmatch(r"/api/projects/([^/]+)", u.path)
+            if not m:
+                return self.send_json({"error": "not found"}, 404)
             c.execute("BEGIN IMMEDIATE")
-            pid = u.path.rsplit("/", 1)[-1]
+            pid = m.group(1)
             row = c.execute("SELECT data FROM projects WHERE id=?", (pid,)).fetchone()
             if not row:
                 return self.send_json({"error": "not found"}, 404)
@@ -368,8 +430,12 @@ class H(BaseHTTPRequestHandler):
         c = db()
         try:
             self.guard_write(require_json=False)
+            m = re.fullmatch(r"/api/projects/([^/]+)", u.path)
+            if not m:
+                c.rollback()
+                return self.send_json({"error": "not found"}, 404)
             c.execute("BEGIN IMMEDIATE")
-            pid = u.path.rsplit("/", 1)[-1]
+            pid = m.group(1)
             cur = c.execute("DELETE FROM projects WHERE id=?", (pid,))
             if not cur.rowcount:
                 c.rollback()

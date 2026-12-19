@@ -14,8 +14,11 @@ def _in_range(dt_utc):
     return dt_utc
 
 def parse_deadline(s):
-    if not isinstance(s,str) or not s.strip(): raise ValueError("deadline required")
+    if not isinstance(s,str): raise ValueError("deadline must be text with a timezone (UTC/WIB/WITA/WIT or offset)")
+    if not s.strip(): raise ValueError("deadline required")
     s=s.strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}(\s+(UTC|WIB|WITA|WIT)|Z|[+-]\d{2}:?\d{2})?",s,re.I):
+        raise ValueError("deadline needs a time; refusing to guess midnight (add HH:MM + timezone)")
     m=re.match(r"^(.+?)\s+(UTC|WIB|WITA|WIT)$",s,re.I)
     try:
         if m:
@@ -48,31 +51,35 @@ def validate_project(p, partial=False):
     def req(k):
         if k not in p and not partial: raise ValueError(f"{k} required")
         return p.get(k)
-    name=req("name")
-    if "name" in p and p["name"] is None: raise ValueError("name required")
-    if name is not None:
-        name=str(name).strip()
-        if not 1<=len(name)<=120: raise ValueError("name 1-120 chars")
+    if "name" in p:
+        if not isinstance(p["name"],str) or not p["name"].strip():
+            raise ValueError("name required (text, 1-120 chars)")
+        name=p["name"].strip()
+        if len(name)>120: raise ValueError("name 1-120 chars")
         out["name"]=name
-    kind=p.get("kind") or ("hackathon" if not partial else None)
-    if kind is not None:
-        if kind not in KINDS: raise ValueError(f"kind must be one of {sorted(KINDS)}")
-        out["kind"]=kind
-    status=p.get("status") or ("idea" if not partial else None)
-    if status is not None:
-        if status not in STATUSES: raise ValueError(f"status must be one of {sorted(STATUSES)}")
-        out["status"]=status
-    pr=p.get("priority") or ("normal" if not partial else None)
-    if pr is not None:
-        if pr not in PRIORITIES: raise ValueError(f"priority must be one of {sorted(PRIORITIES)}")
-        out["priority"]=pr
-    dl=req("deadline")
-    if "deadline" in p and p["deadline"] is None: raise ValueError("deadline required")
-    if dl is not None: out["deadline_utc"]=parse_deadline(dl).isoformat()
+    elif not partial: raise ValueError("name required")
+    for k,allowed,default in (("kind",KINDS,"hackathon"),("status",STATUSES,"idea"),
+                              ("priority",PRIORITIES,"normal")):
+        if k in p:
+            if not isinstance(p[k],str) or p[k] not in allowed:
+                raise ValueError(f"{k} must be one of {sorted(allowed)}")
+            out[k]=p[k]
+        elif not partial: out[k]=default
+    # Export JSON carries deadline_utc; accept it as an alias for deadline,
+    # parsed with the same strict rules (never stored raw/unchecked).
+    dl_values=[]
+    for k in ("deadline","deadline_utc"):
+        if k in p:
+            if p[k] is None: raise ValueError("deadline required")
+            dl_values.append(parse_deadline(p[k]))
+    if len(dl_values)==2 and dl_values[0]!=dl_values[1]:
+        raise ValueError("deadline and deadline_utc disagree; send only one")
+    if dl_values: out["deadline_utc"]=dl_values[0].isoformat()
+    elif not partial: raise ValueError("deadline required")
     for k in ("url","prize","notes","owner"):
         if k in p:
-            if p[k] is None: raise ValueError(f"{k} must be text")
-            v=str(p[k])[:2000]
+            if not isinstance(p[k],str): raise ValueError(f"{k} must be text")
+            v=p[k][:2000]
             if k=="url":
                 v=v.strip()
                 if v and (any(c.isspace() or ord(c)<32 for c in v) or not v.lower().startswith(("https://","http://"))):
@@ -82,12 +89,17 @@ def validate_project(p, partial=False):
     if "tags" in p:
         t=p["tags"]
         if isinstance(t,str): t=[x.strip() for x in t.split(",") if x.strip()]
-        if not isinstance(t,list) or len(t)>20: raise ValueError("tags list max 20")
-        out["tags"]=[str(x)[:40] for x in t]
+        if not isinstance(t,list) or len(t)>20: raise ValueError("tags must be a list of at most 20 text tags")
+        if any(not isinstance(x,str) for x in t): raise ValueError("tags must be text")
+        out["tags"]=[x[:40] for x in t]
     elif not partial: out["tags"]=[]
     return out
 
 OPEN_STATUSES={"idea","registered","building","submitted","judging"}
+# Actionable = work still owed before the deadline. submitted/judging are
+# awaiting a result: never overdue, never in Focus/conflicts/reminders.
+ACTIONABLE_STATUSES={"idea","registered","building"}
+AWAITING_STATUSES={"submitted","judging"}
 def health_score(p, now=None):
     """Transparent 0-100 score: time pressure + readiness gaps. Not a prediction."""
     now=now or datetime.now(timezone.utc)
@@ -95,20 +107,26 @@ def health_score(p, now=None):
     if p.get("status") in ("lost","archived"): return 50
     dl=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc); hrs=(dl-now).total_seconds()/3600
     score=100
-    if hrs<0: score-=45
-    elif hrs<24: score-=25
-    elif hrs<72: score-=10
-    if p.get("priority")=="critical" and p.get("status")!="submitted": score-=10
+    if p.get("status") in ACTIONABLE_STATUSES:
+        if hrs<0: score-=45
+        elif hrs<24: score-=25
+        elif hrs<72: score-=10
+        if p.get("priority")=="critical": score-=10
     if p.get("status")=="idea": score-=10
     if not p.get("url"): score-=5
     if not p.get("notes"): score-=5
     if not p.get("tags"): score-=5
     return max(0,min(100,score))
 
-def conflicts(items, window_hours=48, now=None):
-    """Pairs of open projects whose deadlines land within window_hours."""
+def conflicts(items, window_hours=48, now=None, limit=None):
+    """Pairs of actionable projects whose deadlines land within window_hours.
+
+    submitted/judging never conflict: the work is already in. limit caps how
+    many pair dicts are built (stats endpoint); use conflict_count() for the
+    exact total without materialising every pair.
+    """
     now=now or datetime.now(timezone.utc)
-    open_items=sorted([p for p in items if p.get("status") in OPEN_STATUSES],
+    open_items=sorted([p for p in items if p.get("status") in ACTIONABLE_STATUSES],
                       key=lambda x:x["deadline_utc"])
     out=[]
     for i,a in enumerate(open_items):
@@ -123,7 +141,22 @@ def conflicts(items, window_hours=48, now=None):
                             "a_deadline":a["deadline_utc"],"b_deadline":b["deadline_utc"],
                             "focus":focus["name"],
                             "focus_reason":"earlier deadline; lower health breaks ties"})
+                if limit is not None and len(out)>=limit: return out
     return out
+
+def conflict_count(items, window_hours=48, now=None):
+    """Exact conflict-pair count, O(1) memory (no pair dicts built)."""
+    now=now or datetime.now(timezone.utc)
+    open_items=sorted([p for p in items if p.get("status") in ACTIONABLE_STATUSES],
+                      key=lambda x:x["deadline_utc"])
+    total=0
+    for i,a in enumerate(open_items):
+        da=datetime.fromisoformat(a["deadline_utc"])
+        for b in open_items[i+1:]:
+            db=datetime.fromisoformat(b["deadline_utc"])
+            if (db-da).total_seconds()/3600>window_hours: break
+            if db>=now: total+=1
+    return total
 
 def _ics_escape(v):
     return str(v or "").replace("\\","\\\\").replace(";","\\;").replace(",","\\,").replace("\r\n","\\n").replace("\r","\\n").replace("\n","\\n")
@@ -152,7 +185,12 @@ def enrich(p, now=None):
     q=dict(p); dl=datetime.fromisoformat(q["deadline_utc"])
     if dl.tzinfo is None: raise ValueError("stored deadline must include timezone")
     dl=_in_range(dl.astimezone(timezone.utc)); q["deadline_utc"]=dl.isoformat()
-    q["zones"]=fmt_zones(dl); q["countdown"]=countdown(dl,now); q["health"]=health_score(q,now); return q
+    q["zones"]=fmt_zones(dl); q["countdown"]=countdown(dl,now)
+    if q.get("status") not in ACTIONABLE_STATUSES:
+        # submitted/judging/won/lost/archived past the deadline is done,
+        # not overdue; before it, there is no time pressure left either.
+        q["countdown"]["urgency"]="done" if q["countdown"]["seconds"]<0 else "ok"
+    q["health"]=health_score(q,now); return q
 
 def valid_stored_project(p):
     """True only if a stored row is safe to enrich/render/export."""
@@ -180,7 +218,11 @@ def filter_projects(items,q="",status="",kind="",tag="",urgency="",now=None):
         if kind and e["kind"]!=kind: continue
         if tag and tag not in e.get("tags",[]): continue
         if urgency and e["countdown"]["urgency"]!=urgency: continue
-        if q and q.lower() not in json.dumps(e).lower(): continue
+        if q:
+            hay=" ".join([str(e.get(k,"")) for k in
+                          ("name","kind","status","priority","prize","notes","owner","url")]
+                         + list(e.get("tags",[]))).lower()
+            if q.lower() not in hay: continue
         out.append(e)
     return sorted(out,key=lambda x:x["deadline_utc"])
 
@@ -190,16 +232,29 @@ def _csv_safe(v):
 
 def to_csv(items):
     buf=io.StringIO(); w=csv.writer(buf)
-    w.writerow(["name","kind","status","priority","deadline","url","prize","tags","notes"])
-    for p in items: w.writerow([_csv_safe(x) for x in [p["name"],p["kind"],p["status"],p["priority"],p["deadline_utc"],p.get("url",""),p.get("prize",""),",".join(p.get("tags",[])),p.get("notes","")]])
+    w.writerow(["name","kind","status","priority","deadline","url","prize","tags","notes","owner"])
+    for p in items: w.writerow([_csv_safe(x) for x in [p["name"],p["kind"],p["status"],p["priority"],p["deadline_utc"],p.get("url",""),p.get("prize",""),",".join(p.get("tags",[])),p.get("notes",""),p.get("owner","")]])
     return buf.getvalue()
+
+def _csv_unsafe(v):
+    """Undo exactly the formula-escape prefix _csv_safe adds (one apostrophe
+    before = + - @ tab CR), so our own export round-trips byte-identical."""
+    if isinstance(v,str) and len(v)>1 and v[0]=="'" and v[1] in "=+-@\t\r":
+        return v[1:]
+    return v
 
 def from_csv(text):
     if not isinstance(text,str): raise ValueError("csv must be text")
     if len(text)>1_000_000: raise ValueError("import too large")
     rows=list(csv.DictReader(io.StringIO(text)))
     if len(rows)>1000: raise ValueError("max 1000 rows")
-    return [validate_project({**r,"tags":r.get("tags","")}) for r in rows]
+    out=[]
+    for r in rows:
+        if None in r and r[None]: raise ValueError("csv row has too many columns")
+        clean={k:_csv_unsafe(v) for k,v in r.items() if k and v is not None}
+        clean.setdefault("tags","")
+        out.append(validate_project(clean))
+    return out
 
 def audit_hash(prev,entry):
     return hashlib.sha256((prev+json.dumps(entry,sort_keys=True)).encode()).hexdigest()
@@ -235,7 +290,7 @@ def focus_strip(items, now=None, window_hours=48):
     """
     now=now or datetime.now(timezone.utc); out=[]
     for p in items:
-        if p.get("status") not in OPEN_STATUSES: continue
+        if p.get("status") not in ACTIONABLE_STATUSES: continue
         dl=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc); hrs=(dl-now).total_seconds()/3600
         if hrs>window_hours: continue
         e=enrich(p,now); e["hours_left"]=round(hrs,1)
@@ -321,15 +376,25 @@ MONTHS={**{m:i+1 for i,m in enumerate(["january","february","march","april","may
         "sept":9,"des":12,"agu":8,"okt":10}
 WEEKDAYS={"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5,"sunday":6,
           "senin":0,"selasa":1,"rabu":2,"kamis":3,"jumat":4,"sabtu":5,"minggu":6}
-AMBIGUOUS_ZONES={"CST","IST","BST","EST","PST","CET","LOCAL","LOCAL TIME"}
+AMBIGUOUS_ZONES={"CST","IST","BST","EST","PST","CET"}
 IANA_ZONES={"asia/jakarta":"WIB","asia/pontianak":"WIB","asia/makassar":"WITA","asia/jayapura":"WIT","etc/utc":"UTC","utc":"UTC"}
 
 def _ann_time(h,mi,ampm):
     h,mi=int(h),int(mi)
     if ampm:
         a=ampm.lower().replace(".","")
-        if a in ("pm","pagi","siang","sore","malam") and h<12 and a!="pagi": h+=12
-        if a in ("am","pagi") and h==12: h=0
+        if not 1<=h<=12: raise ValueError("invalid time in announcement")
+        if a=="pm":
+            if h<12: h+=12
+        elif a in ("am","pagi"):
+            if h==12: h=0
+        elif a in ("siang","sore"):
+            if h<12: h+=12
+        elif a=="malam":
+            # 12 malam = 00:00, 1-5 malam = 01:00-05:00 (after midnight),
+            # 6-11 malam = 18:00-23:00 (evening).
+            if h==12: h=0
+            elif h>=6: h+=12
     if not (0<=h<=23 and 0<=mi<=59): raise ValueError("invalid time in announcement")
     return h,mi
 
@@ -351,6 +416,11 @@ def parse_announcement(text, reference=None):
     for z in AMBIGUOUS_ZONES:
         if re.search(r"\b"+re.escape(z.lower())+r"\b",low):
             raise ValueError(f"ambiguous timezone '{z}' in announcement; use UTC/WIB/WITA/WIT or an offset")
+    # The word "local" alone (e.g. "Local hackathon ... 18:00 UTC") is not a
+    # timezone claim. Only "local time" used AS the zone, with no explicit
+    # zone anywhere, is ambiguous.
+    if re.search(r"\blocal time\b",low) and not re.search(r"\b(utc|gmt|wib|wita|wit)\b",low):
+        raise ValueError("ambiguous timezone 'local time' in announcement; use UTC/WIB/WITA/WIT or an offset")
     # Explicit end-of-day only; a bare date still refuses below.
     t=re.sub(r"\b(?:end of day|akhir hari|eod)\s+(\d{1,2}\s+\w+\.?\s+\d{4})\s+(UTC|WIB|WITA|WIT)\b",r"\1 23:59 \2",t,flags=re.I)
     t=re.sub(r"\b(\d{1,2}\s+\w+\.?\s+\d{4})\s+(?:end of day|akhir hari|eod)\s+(UTC|WIB|WITA|WIT)\b",r"\1 23:59 \2",t,flags=re.I)
@@ -395,6 +465,8 @@ def parse_announcement(text, reference=None):
             delta=timedelta(days=n) if unit.startswith(("day","hari")) else timedelta(hours=n)
             add((reference+delta).astimezone(timezone.utc),rel.group(0),"relative phrase + explicit reference")
     if not found:
+        if re.search(r"\d{4}-\d{2}-\d{2}\s+(?:UTC|WIB|WITA|WIT)\b",t,re.I):
+            raise ValueError("announcement date has no time; refusing to guess midnight (add HH:MM)")
         if re.search(r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}",t):
             raise ValueError("ambiguous numeric date in announcement (day/month order unknown); refusing to guess")
         if re.search(r"\d{4}-\d{2}-\d{2}|\d{1,2}\s+(?:"+mon+r")|(?:"+mon+r")\.?\s+\d{1,2}",low):
@@ -446,10 +518,10 @@ def calendar_month(items, year, month, zone="WIB"):
             "count":len(flat),
             "summary":{"open":sum(1 for e in flat if e["status"] in OPEN_STATUSES),
                        "completed":sum(1 for e in flat if e["status"] in ("submitted","won")),
-                       "overdue":sum(1 for e in flat if e["countdown"]["urgency"]=="overdue" and e["status"] in OPEN_STATUSES),
+                       "overdue":sum(1 for e in flat if e["countdown"]["urgency"]=="overdue" and e["status"] in ACTIONABLE_STATUSES),
                        "busiest_day":busiest[0],"busiest_count":len(busiest[1]),
                        "conflict_days":sorted(d for d,v in by_day.items()
-                           if sum(1 for e in v if e["status"] in OPEN_STATUSES)>=2)}}
+                           if sum(1 for e in v if e["status"] in ACTIONABLE_STATUSES)>=2)}}
 
 REMINDER_OFFSETS=[("14d",336),("7d",168),("3d",72),("48h",48),("24h",24),("12h",12),("1h",1),("30m",0.5)]
 def reminders(items, now=None, offsets=None):
@@ -463,7 +535,7 @@ def reminders(items, now=None, offsets=None):
     chosen=[(l,h) for l,h in REMINDER_OFFSETS if offsets is None or l in offsets]
     out=[]
     for p in items:
-        if p.get("status") not in OPEN_STATUSES: continue
+        if p.get("status") not in ACTIONABLE_STATUSES: continue
         dl=datetime.fromisoformat(p["deadline_utc"]).astimezone(timezone.utc)
         for label,hours in chosen:
             at=dl-timedelta(hours=hours)
@@ -482,6 +554,10 @@ def _ics_alarm_trigger(hours):
     if hours<1: return f"-PT{int(hours*60)}M"
     return f"-P{int(hours//24)}D" if hours%24==0 else f"-PT{int(hours)}H"
 
+def _ics_unescape(v):
+    """Single-pass ICS unescape of backslash escapes (order-safe)."""
+    return re.sub(r"\\(.)",lambda m:{"n":"\n","N":"\n"}.get(m.group(1),m.group(1)),str(v or ""))
+
 def from_ics(text):
     """Import VEVENTs as projects. DTSTART must carry Z or a TZID we know."""
     if not isinstance(text,str): raise ValueError("ics must be text")
@@ -496,7 +572,7 @@ def from_ics(text):
             return (m.group(1) or "",m.group(2).strip()) if m else ("","")
         _,summary=field("SUMMARY"); params,dtstart=field("DTSTART")
         _,desc=field("DESCRIPTION"); _,url=field("URL")
-        summary=summary.replace("\\,",",").replace("\\;",";").replace("\\n"," ").strip()
+        summary=_ics_unescape(summary).strip()
         if not summary or not dtstart: raise ValueError("ICS event needs SUMMARY and DTSTART")
         m=re.match(r"(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$",dtstart)
         if not m: raise ValueError("ICS DTSTART must be a datetime with timezone")
@@ -514,7 +590,7 @@ def from_ics(text):
         out.append(validate_project({"name":summary[:120],"kind":"other","status":"registered",
             "priority":"normal","deadline":dl.isoformat(),
             "url":url if url.lower().startswith(("https://","http://")) else "",
-            "notes":desc.replace("\\n"," ")[:2000],"tags":["ics-import"]}))
+            "notes":_ics_unescape(desc)[:2000],"tags":["ics-import"]}))
     if not out: raise ValueError("no VEVENT found in ICS")
     return out
 
@@ -671,21 +747,22 @@ def endurance_readiness(items, now=None):
     open_items = [p for p in items if p.get("status") in OPEN_STATUSES]
     avg = round(sum(e["health"] for e in enriched) / len(enriched)) if enriched else None
     overdue = sum(1 for e in enriched if e["countdown"]["urgency"] == "overdue"
-                  and e["status"] in OPEN_STATUSES)
-    conf = conflicts(items, now=now)
+                  and e["status"] in ACTIONABLE_STATUSES)
+    conf_total = conflict_count(items, now=now)
+    conf = conflicts(items, now=now, limit=3)
     checks = [
         {"name": "projects tracked", "ok": len(items) > 0,
          "detail": f"{len(items)} project(s), {len(open_items)} open"},
         {"name": "nothing overdue", "ok": overdue == 0,
          "detail": f"{overdue} overdue open project(s)"},
-        {"name": "no 48h conflicts", "ok": not conf,
-         "detail": f"{len(conf)} conflict pair(s) within 48 hours"},
+        {"name": "no 48h conflicts", "ok": conf_total == 0,
+         "detail": f"{conf_total} conflict pair(s) within 48 hours"},
         {"name": "average health at least 70", "ok": avg is not None and avg >= 70,
          "detail": f"avg health {avg if avg is not None else '—'}/100"},
     ]
     score = round(100 * sum(1 for c in checks if c["ok"]) / len(checks))
     weakest = min(enriched, key=lambda e: e["health"], default=None)
-    upcoming = [e for e in enriched if e["status"] in OPEN_STATUSES
+    upcoming = [e for e in enriched if e["status"] in ACTIONABLE_STATUSES
                 and e["countdown"]["seconds"] >= 0]
     nxt = min(upcoming, key=lambda e: e["deadline_utc"], default=None)
     actions = []
@@ -705,10 +782,10 @@ def endurance_readiness(items, now=None):
     if not actions:
         actions.append("No gaps: keep the next deadline in focus and submit early.")
     weighted=round((30*(1 if items else 0)+30*(1 if overdue==0 else 0)
-                    +20*(1 if not conf else 0)+20*((avg or 0)/100)))
+                    +20*(1 if conf_total==0 else 0)+20*((avg or 0)/100)))
     risks=[]
     if overdue: risks.append({"level":"critical","risk":f"{overdue} overdue open project(s)"})
-    if conf: risks.append({"level":"high","risk":f"{len(conf)} deadline conflict pair(s) within 48h"})
+    if conf_total: risks.append({"level":"high","risk":f"{conf_total} deadline conflict pair(s) within 48h"})
     if weakest and weakest["health"]<50: risks.append({"level":"high","risk":f"{weakest['name']} health {weakest['health']}/100"})
     next7=[{"name":e["name"],"deadline_utc":e["deadline_utc"],"health":e["health"]}
            for e in sorted(upcoming,key=lambda e:e["deadline_utc"])
@@ -720,7 +797,7 @@ def endurance_readiness(items, now=None):
             "next_deadline": ({"name": nxt["name"], "deadline_utc": nxt["deadline_utc"],
                                "countdown": nxt["countdown"]["label"]} if nxt else None),
             "total": len(items), "open": len(open_items), "avg_health": avg,
-            "conflicts": len(conf), "overdue": overdue,
+            "conflicts": conf_total, "overdue": overdue,
             "verdict": "system holding together" if score == 100
                        else "gaps to close before the deadline"}
 
@@ -742,7 +819,7 @@ def calendar_week(items, anchor=None, zone="WIB"):
         days.append({"date":day.isoformat(),"weekday":day.strftime("%A"),"entries":entries,"count":len(entries)})
     return {"zone":zone,"week_start":monday.isoformat(),"days":days,
             "count":sum(d["count"] for d in days),
-            "conflict_days":[d["date"] for d in days if sum(1 for e in d["entries"] if e["status"] in OPEN_STATUSES)>=2]}
+            "conflict_days":[d["date"] for d in days if sum(1 for e in d["entries"] if e["status"] in ACTIONABLE_STATUSES)>=2]}
 
 
 def precision_refusal(text):
@@ -800,10 +877,12 @@ def assistant_answer(items, question, now=None):
     if len(q)>500: raise ValueError("question too long (max 500 chars)")
     enriched=[enrich(p,now) for p in items]
     open_items=[e for e in enriched if e["status"] in OPEN_STATUSES]
-    upcoming=sorted([e for e in open_items if e["countdown"]["seconds"]>=0],key=lambda e:e["deadline_utc"])
-    overdue=[e for e in open_items if e["countdown"]["seconds"]<0]
+    actionable=[e for e in enriched if e["status"] in ACTIONABLE_STATUSES]
+    upcoming=sorted([e for e in actionable if e["countdown"]["seconds"]>=0],key=lambda e:e["deadline_utc"])
+    overdue=[e for e in actionable if e["countdown"]["seconds"]<0]
     crit=[e for e in upcoming if e["countdown"]["seconds"]<86400]
-    conf=conflicts(items,now=now)
+    conf_total=conflict_count(items,now=now)
+    conf=conflicts(items,now=now,limit=10)
     avg=round(sum(e["health"] for e in enriched)/len(enriched)) if enriched else None
     def out(intent,answer,actions=None,evidence=None):
         return {"intent":intent,"answer":answer,"actions":actions or [],
@@ -821,11 +900,13 @@ def assistant_answer(items, question, now=None):
         if upcoming: steps.append(f"{len(steps)+1}. Next deadline: {upcoming[0]['name']} in {upcoming[0]['countdown']['label']} (health {upcoming[0]['health']}/100).")
         if not steps: steps.append("No open deadlines. Add your first deadline or load the optional sample demo.")
         return out("plan"," ".join(steps),["open Focus / Today","submit early, never at the buzzer"],
-                   {"overdue":len(overdue),"critical":len(crit),"conflicts":len(conf)})
+                   {"overdue":len(overdue),"critical":len(crit),"conflicts":conf_total})
     if re.search(r"conflict|bentrok|tabrak",q):
         return out("conflicts", ("Conflicts within 48h: "+"; ".join(
-            f"{c['a']} vs {c['b']} ({c['hours_apart']}h apart, focus {c['focus']} first)" for c in conf)+".")
-            if conf else "No deadline conflicts within 48 hours.",[],{"conflicts":conf})
+            f"{c['a']} vs {c['b']} ({c['hours_apart']}h apart, focus {c['focus']} first)" for c in conf)
+            +(f" … and {conf_total-len(conf)} more pair(s)." if conf_total>len(conf) else "")+".")
+            if conf else "No deadline conflicts within 48 hours.",[],
+            {"conflicts":conf,"conflicts_total":conf_total})
     if re.search(r"health|sehat|skor|lemah|weak",q):
         if not enriched: return out("health","No projects yet, so no health score.")
         low=sorted(enriched,key=lambda e:e["health"])[:3]
@@ -876,10 +957,13 @@ def assistant_answer(items, question, now=None):
                    if overdue else "Nothing overdue.")
     if re.search(r"submitted|submit",q):
         sub=[e["name"] for e in enriched if e["status"]=="submitted"]
-        return out("submitted",f"{len(sub)} submitted: {', '.join(sub) or 'none'}.")
+        jud=[e["name"] for e in enriched if e["status"]=="judging"]
+        return out("submitted",f"{len(sub)} submitted: {', '.join(sub) or 'none'}."
+                   +(f" {len(jud)} in judging: {', '.join(jud)}." if jud else "")
+                   +" Submitted/judging projects are awaiting results, never counted overdue.")
     if re.search(r"summary|ringkas|status|semua",q):
         return out("summary",f"{len(enriched)} projects, {len(open_items)} open, {len(overdue)} overdue, "
-                   f"{len(crit)} critical, {len(conf)} conflict pair(s), average health "
+                   f"{len(crit)} critical, {conf_total} conflict pair(s), average health "
                    f"{avg if avg is not None else '—'}/100. Next: "
                    f"{upcoming[0]['name']+' in '+upcoming[0]['countdown']['label'] if upcoming else 'none'}.",
                    [],{"avg_health":avg})
