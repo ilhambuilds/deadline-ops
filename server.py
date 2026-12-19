@@ -7,7 +7,9 @@ from urllib.parse import urlparse, parse_qs
 from app_core import (validate_project, filter_projects, to_csv, from_csv, audit_hash,
                       sample_seed, enrich, conflicts, to_ics, TEMPLATES, apply_template,
                       focus_strip, palette_search, partition_stored, parse_announcement,
-                      calendar_month, reminders, from_ics)
+                      calendar_month, reminders, from_ics, precision_certificate,
+                      sprint_line_count, freestyle_prompt, endurance_readiness,
+                      verify_certificate_detail)
 
 DB = os.environ.get("DEADLINE_OPS_DB", "deadline_ops.db")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -239,6 +241,11 @@ class H(BaseHTTPRequestHandler):
                                        "due": sum(1 for r in items if r["state"] == "due")})
             if u.path == "/api/selfcheck":
                 return self.send_json(selfcheck(c))
+            if u.path == "/api/tools/freestyle":
+                return self.send_json(freestyle_prompt(q.get("seed", ""), q.get("count", 1)))
+            if u.path == "/api/tools/endurance":
+                return self.send_json({**endurance_readiness(projects),
+                                       "corrupt_skipped": corrupt})
             if u.path == "/api/health":
                 return self.send_json({"ok": True, "service": "deadline-ops"})
             return self.send_json({"error": "not found"}, 404)
@@ -298,6 +305,19 @@ class H(BaseHTTPRequestHandler):
                     from app_core import parse_deadline
                     ref = parse_deadline(str(data["reference"]))
                 return self.send_json(parse_announcement(str(data.get("text", "")), reference=ref))
+            if u.path == "/api/tools/precision":
+                if not isinstance(data, dict):
+                    raise ValueError("body must be object")
+                return self.send_json(precision_certificate(str(data.get("text", ""))))
+            if u.path == "/api/tools/precision/verify":
+                if not isinstance(data, dict):
+                    raise ValueError("body must be object")
+                return self.send_json(verify_certificate_detail(data.get("certificate")))
+            if u.path == "/api/tools/sprint":
+                if not isinstance(data, dict):
+                    raise ValueError("body must be object")
+                return self.send_json(sprint_line_count(
+                    str(data.get("code", "")), data.get("limit", 300)))
             if u.path == "/api/projects":
                 p = validate_project(data)
                 p["id"] = uuid.uuid4().hex[:12]

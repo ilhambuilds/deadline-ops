@@ -13,6 +13,8 @@ browser UI → REST API → SQLite → hash-chained audit log.
 
 ![Deadline Ops clean mobile dashboard](docs/deadline-ops-thin-logo-mobile.png)
 
+![Deadline Ops track tools](docs/deadline-ops-track-tools-desktop.png)
+
 ## Run (one command)
 
 ```bash
@@ -32,7 +34,7 @@ the API.
 python3 -m unittest discover -s tests
 ```
 
-127 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
+146 tests: timezone conversion (WIB/WITA/WIT/UTC/offsets), refusal of
 timezone-less and impossible deadlines, countdown urgency, validation,
 filtering, CSV round-trip and hostile CSV, audit hash chain, full API
 CRUD/seed/import/export/stats, XSS-as-data, `javascript:` URL refusal,
@@ -46,7 +48,7 @@ reminder offsets, ICS VALARM + ICS import refusal, self-check and
 crash-recovery soak, Focus/Today bucketing and
 urgency sort, empty-by-default dashboard, neutral optional sample demo
 (relative deadlines, notes/tags on every entry), and hardening regressions (out-of-range years,
-corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
+corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI), and the four track tools (precision certificate + tamper verify, sprint line-cap stats, deterministic freestyle variants, endurance readiness actions).
 
 ## What it does
 
@@ -93,8 +95,20 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
 - **Empty by default**: a fresh dashboard has zero projects and a clear
   “Add your first project” state. The optional sample demo adds four neutral
   sample projects, is idempotent, and never replaces your own projects
-- **Sidebar**: dashboard / focus / projects / add / audit / AI sections.
+- **Sidebar**: dashboard / focus / projects / track tools / add / audit / AI sections.
   Single-user local system — no account, no password, nothing to log into
+- **Track tools (all four lanes, one system)**: **Precision** issues a
+  bilingual deadline proof certificate (strict parse, four-zone table,
+  SHA-256 digest, downloadable JSON; verification re-parses the original
+  text and names any tampered field — tamper-evidence, not a signature);
+  **Sprint** counts every physical line against the 300-line cap with
+  code/comment/blank split, budget percentage, longest line and cut needed;
+  **Freestyle** makes deterministic seeded idea prompts (mechanic + twist +
+  constraint, up to 5 variants) that turn into a tracked deadline in one
+  click; **Endurance** scores system readiness from live data with checks,
+  weakest project, next deadline and concrete next actions. Same rules in
+  server mode (`/api/tools/*`) and static mode (JS mirror), reachable from
+  the sidebar and the Ctrl/Cmd+K palette
 - **AI assistant (local, rule-based)**: answers next-deadline, critical,
   overdue, submitted and summary questions from your own project data on
   this device — no API key, nothing sent anywhere, and honestly not an LLM
@@ -118,7 +132,9 @@ corrupt stored rows, CSRF guards, 400-vs-500 split, no fake login UI).
 `POST /api/import` · `GET /api/export.json|csv|ics` · `GET /api/stats` · `GET /api/focus` · `GET /api/templates` ·
 `POST /api/templates/:key` · `GET /api/palette?q=` · `POST /api/parse-announcement` ·
 `GET /api/calendar?year=&month=&zone=` · `GET /api/reminders` · `GET /api/selfcheck` ·
-`GET /api/audit` · `GET /api/health`
+`GET /api/audit` · `GET /api/health` · `POST /api/tools/precision` ·
+`POST /api/tools/precision/verify` · `POST /api/tools/sprint` ·
+`GET /api/tools/freestyle?seed=&count=` · `GET /api/tools/endurance`
 
 ## Architecture
 

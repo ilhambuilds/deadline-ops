@@ -352,7 +352,7 @@ body,button,input,select,textarea{font-weight:350}
 h1,h2,h3,h4,strong,b,.hero h1,.stat b,.count,.empty h3{font-weight:500!important}
 .sidebar .brand{font-weight:300;letter-spacing:.01em}
 .brandtext{font-weight:300}
-.brandtext small{font-weight:300;letter-spacing:.34em}
+.brandtext small{font-weight:300;letter-spacing:.22em;white-space:nowrap}
 .sidebar a{font-weight:350}
 .sidebar a.active{font-weight:450}
 .btn,button,.badge,.tag,.tabs button{font-weight:450}
@@ -370,12 +370,21 @@ h1,h2,h3,h4,.hero h1,.empty h3,.stat b,.count,.panel h2,.card h3{background:line
 .hero .sub,.muted,.card p,.empty p{color:#b6c7e8;font-weight:350}
 .stat span,.tabs button{color:#a5c4f5}
 button,input,select,textarea{font-weight:350}
+/* Track tools: precision sprint freestyle endurance */
+.trackgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px}
+.trackcard{border:1px solid rgba(100,130,200,.30);border-radius:16px;padding:16px;background:linear-gradient(155deg,rgba(8,18,48,.72),rgba(2,6,24,.66))}
+.trackcard h3{margin:0 0 6px;font-weight:450}
+.trackcard p{margin:0 0 10px}
+.trackcard textarea,.trackcard input{width:100%;box-sizing:border-box;margin:0 0 8px}
+.trackout{margin-top:10px;overflow-wrap:anywhere}
+.trackout code{font-size:11px;overflow-wrap:anywhere}
+.lanebadge{display:inline-block;padding:2px 10px;border:1px solid rgba(147,197,253,.45);border-radius:999px;font-size:11px;letter-spacing:.18em;margin-bottom:8px}
 </style></head><body><svg class="icon-sprite" aria-hidden="true"><defs><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10" y="10" width="4" height="4" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol><symbol id="i-bug" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="5" ry="7"/><path d="M12 6v14M7 10H3M7 16H3M17 10h4M17 16h4M8 5 5 2M16 5l3-3"/></symbol><symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2-1.5 3.5-3.4 3.5-1 0-1.8-.4-2.6-1.2L14.8 14H9.2L8 15.3c-.8.8-1.6 1.2-2.6 1.2C3.5 16.5 2 15 2 13a5 5 0 0 1 5-5z"/><path d="M7 11v4M5 13h4"/><path d="M16.5 11h.01M18.5 13h.01"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol><symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/><path d="m15 5 4 4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/></symbol><symbol id="i-timeline" viewBox="0 0 24 24"><path d="M5 4v16"/><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><path d="M11 7h9M11 17h6"/></symbol><symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol><symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v5l-4 2v-7z"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-8 8z"/><path d="M7.5 7.5h.01"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1.1 2.1H9.6c-.1-.9-.4-1.6-1.1-2.1A6 6 0 0 1 12 3z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol></defs></svg><button id="menuBtn" onclick="document.querySelector('.sidebar').classList.toggle('open')" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg> Menu</button>
-<nav class="sidebar" aria-label="Main menu"><div class="brand"><span class="logo logo-sm" role="img" aria-label="Deadline Ops minimal icon logo"></span><span class="brandtext">Deadline Ops<small>DEADLINE OS</small></span></div>
+<nav class="sidebar" aria-label="Main menu"><div class="brand"><span class="logo logo-sm" role="img" aria-label="Deadline Ops minimal icon logo"></span><span class="brandtext">Deadline Ops<small>ALWAYS ON TIME</small></span></div>
 <button type="button" class="newdeadline" onclick="addProject()"><svg class="icon" aria-hidden="true"><use href="#i-plus-circle"></use></svg> New Deadline</button>
 <a href="#top"><svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg> Dashboard</a><a href="#projects"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg> My Deadlines <span class="navcount" id="navCount">0</span></a><a href="#focusPanel"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg> Focus / Today</a><a href="#add"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg> Projects</a><a href="#auditPanel"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg> Audit log</a><a href="#assistant"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg> AI assistant</a>
 <div class="sidegroup">WORKSPACE</div>
-<a href="#projects" data-navskip="1" onclick="setView('calendar')"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg> Calendar</a><a href="#reminderPanel"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg> Reminders</a><a href="#parserPanel"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Parse announcement</a><a href="#add"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg> Templates</a><a href="#projects" data-navskip="1" onclick="setView('timeline')"><svg class="icon" aria-hidden="true"><use href="#i-timeline"></use></svg> Timeline</a><a href="#projects" data-navskip="1" onclick="setView('table')"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg> Table view</a>
+<a href="#projects" data-navskip="1" onclick="setView('calendar')"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg> Calendar</a><a href="#reminderPanel"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg> Reminders</a><a href="#parserPanel"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Parse announcement</a><a href="#trackTools"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> Track tools</a><a href="#add"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg> Templates</a><a href="#projects" data-navskip="1" onclick="setView('timeline')"><svg class="icon" aria-hidden="true"><use href="#i-timeline"></use></svg> Timeline</a><a href="#projects" data-navskip="1" onclick="setView('table')"><svg class="icon" aria-hidden="true"><use href="#i-table"></use></svg> Table view</a>
 <div class="sidecard"><div class="sidecard-top"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg><b id="modeLabel">Local system</b></div><p>Single-user, on this device. No account, no password.</p><div class="healthline"><i id="avgHealthBar"></i></div><small id="avgHealthLabel">Avg health —</small></div>
 <p class="sidenote"><small>Strict timezones. Zero guessing. WIB · WITA · WIT · UTC.</small></p></nav>
 <div class="topbar"><label class="topsearch"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><input id="topq" placeholder="Search deadlines, projects, tags…" autocomplete="off" oninput="syncSearch(this.value)"><button type="button" class="kbd-btn" onclick="openPalette()" aria-label="Open command palette"><kbd>Ctrl</kbd><kbd>K</kbd></button></label>
@@ -420,6 +429,30 @@ button,input,select,textarea{font-weight:350}
 <div class="toolbar" style="margin-top:10px"><button type="button" onclick="parseAnnouncementUI()"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> Parse deadline</button>
 <button type="button" class="alt" id="annFill" onclick="fillFromAnnouncement()" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Fill add form</button></div>
 <p class="parseout" id="annOut" aria-live="polite"><small>No guessing: a date without UTC/WIB/WITA/WIT, an ambiguous slash date, or a wrong weekday is refused with a reason.</small></p></section>
+<section class="panel" id="trackTools" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-bolt"></use></svg> Track tools <small>precision · sprint · freestyle · endurance — one integrated system</small></h2>
+<div class="trackgrid">
+<article class="trackcard" id="toolPrecision"><span class="lanebadge">PRECISION</span><h3>Deadline proof certificate</h3><p><small>Strict parse, four-zone table, SHA-256 digest. Ambiguous text is refused, never guessed.</small></p>
+<textarea class="ann" id="precText" placeholder="Deadline Selasa 22 Desember 2026 pukul 01.00 WIB"></textarea>
+<button type="button" onclick="precisionTool()"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> Issue certificate</button>
+<button type="button" class="alt" id="precDownload" onclick="downloadCertificate()" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> Download JSON</button>
+<textarea class="ann" id="precVerify" placeholder="Paste a certificate JSON to verify it"></textarea>
+<button type="button" class="alt" onclick="verifyCertificateUI()"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> Verify certificate</button>
+<p class="parseout trackout" id="precOut" aria-live="polite"><small>Tamper-evidence, not a signature: verification re-parses the original text.</small></p></article>
+<article class="trackcard" id="toolSprint"><span class="lanebadge">SPRINT</span><h3>Line-cap counter</h3><p><small>Paste code, count every physical line against the Sprint cap, code lines shown separately.</small></p>
+<textarea class="ann" id="sprintCode" placeholder="Paste your sprint code here"></textarea>
+<label><small>Line limit</small><input id="sprintLimit" type="number" value="300" min="1" max="100000"></label>
+<button type="button" onclick="sprintTool()"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> Count lines</button>
+<p class="parseout trackout" id="sprintOut" aria-live="polite"><small>Strict reading: blank and comment lines still count toward the cap.</small></p></article>
+<article class="trackcard" id="toolFreestyle"><span class="lanebadge">FREESTYLE</span><h3>Deterministic idea prompt</h3><p><small>Same seed, same original prompt — mechanic, twist and constraint, then turn it into a tracked deadline.</small></p>
+<input id="freeSeed" placeholder="Seed, e.g. your name or theme">
+<label><small>Variants</small><select id="freeCount"><option value="1">1 prompt</option><option value="3" selected>3 variants</option><option value="5">5 variants</option></select></label>
+<button type="button" onclick="freestyleTool()"><svg class="icon" aria-hidden="true"><use href="#i-bulb"></use></svg> Generate prompt</button>
+<button type="button" class="alt" id="freeCreate" onclick="freestyleCreate()" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> Create deadline from prompt</button>
+<p class="parseout trackout" id="freeOut" aria-live="polite"><small>Seeded locally with SHA-256. Nothing is sent anywhere.</small></p></article>
+<article class="trackcard" id="toolEndurance"><span class="lanebadge">ENDURANCE</span><h3>System readiness</h3><p><small>Is the whole system holding together: projects tracked, nothing overdue, no 48h conflicts, average health.</small></p>
+<button type="button" onclick="enduranceTool()"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg> Check readiness</button>
+<p class="parseout trackout" id="endOut" aria-live="polite"><small>Computed from your live project data, server or static.</small></p></article>
+</div></section>
 <section class="panel" id="reminderPanel" style="margin-top:18px"><h2><svg class="icon icon-lg" aria-hidden="true"><use href="#i-bell"></use></svg> Reminder center <small>7d · 48h · 24h · 1h · opt-in browser alerts · ICS alarms included</small></h2>
 <div class="offrow" id="offsetRow"></div><div id="reminderList"></div>
 <button type="button" class="alt" onclick="enableNotify()"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg> Enable browser notifications</button>
@@ -624,6 +657,8 @@ function askAI(){let q=$('ask').value.toLowerCase(),now=Date.now(),sorted=[...pr
  else if(/focus|today|hari ini|fokus/.test(q)){let f=focusList();a=f.length?('Focus now: '+f.map(p=>p.name+' ('+p.bucket+', health '+health(p)+')').join('; ')+'.'):'Nothing overdue or due under 48h. Breathe, then plan the next one.'}
  else if(/reminder|pengingat|calendar|kalender/.test(q)){let r=reminderList().filter(x=>x.state=='due');
   a=r.length?('Due reminders: '+r.map(x=>x.name+' ('+x.offset+' before)').join(', ')+'.'):'No reminder is due right now. Open the Reminder center or Calendar view.'}
+ else if(/precision|certificate|sertifikat|sprint|freestyle|endurance|track|lane|alat/.test(q)){
+  let r=enduranceJS();a='Track tools live in one panel: Precision issues a strict deadline proof certificate, Sprint counts lines against the 300 cap, Freestyle makes a deterministic idea prompt from a seed, and Endurance readiness is '+r.score+'/100 ('+r.verdict+'). Open Track tools in the sidebar.'}
  else if(/submitted|submit/.test(q))a=projects.filter(p=>p.status=='submitted').length+' submitted: '+(projects.filter(p=>p.status=='submitted').map(p=>p.name).join(', ')||'none')+'.';
  else if(/summary|ringkas|status/.test(q))a=aiInsights().join(' ').replace(/<[^>]+>/g,'');
  else a='I am a local rule-based assistant, not an LLM. Try: next deadline, critical, overdue, submitted, or summary.';
@@ -679,7 +714,12 @@ const PAL_ACTIONS=[['add','Add project','new deadline entry','add new create tam
  ['parse','Parse announcement','paste event text strict zone','parse announcement pengumuman'],
  ['view:calendar','View: Calendar','month grid WIB','view calendar kalender'],
  ['reminders','Reminder center','7d 48h 24h 1h','reminder pengingat'],
- ['selfcheck','System self-check','integrity audit parser','selfcheck system soak']].map(a=>({id:a[0],label:a[1],hint:a[2],kw:a[3]}));
+ ['selfcheck','System self-check','integrity audit parser','selfcheck system soak'],
+ ['tools','Track tools','precision sprint freestyle endurance','track tools lane alat'],
+ ['tool:precision','Precision certificate','strict deadline proof','precision certificate proof'],
+ ['tool:sprint','Sprint line counter','300-line cap check','sprint lines count cap'],
+ ['tool:freestyle','Freestyle prompt','deterministic idea seed','freestyle idea prompt seed'],
+ ['tool:endurance','Endurance readiness','system holding together','endurance readiness system']].map(a=>({id:a[0],label:a[1],hint:a[2],kw:a[3]}));
 let palItems=[],palSel=0;
 function palSearch(q){q=q.trim().toLowerCase();let toks=q.split(/\s+/).filter(Boolean);
  let hit=t=>toks.every(x=>t.toLowerCase().includes(x));
@@ -706,6 +746,11 @@ function runPalette(id){closePalette();
  else if(id=='parse'){$('parserPanel').scrollIntoView({behavior:'smooth'});$('annText').focus()}
  else if(id=='reminders')$('reminderPanel').scrollIntoView({behavior:'smooth'});
  else if(id=='selfcheck'){$('systemPanel').scrollIntoView({behavior:'smooth'});runSelfcheck()}
+ else if(id=='tools')$('trackTools').scrollIntoView({behavior:'smooth'});
+ else if(id=='tool:precision'){$('trackTools').scrollIntoView({behavior:'smooth'});$('precText').focus()}
+ else if(id=='tool:sprint'){$('trackTools').scrollIntoView({behavior:'smooth'});$('sprintCode').focus()}
+ else if(id=='tool:freestyle'){$('trackTools').scrollIntoView({behavior:'smooth'});$('freeSeed').focus()}
+ else if(id=='tool:endurance'){$('trackTools').scrollIntoView({behavior:'smooth'});enduranceTool()}
  else if(id.startsWith('project:'))editP(id.slice(8))}
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();$('palette').classList.contains('open')?closePalette():openPalette();return}
@@ -726,10 +771,10 @@ function parseAnnouncementJS(text){
  if(!t)throw Error('announcement text required');
  if(/\b(cst|ist|bst|est|pst|cet)\b/.test(low))throw Error('ambiguous timezone in announcement; use UTC/WIB/WITA/WIT or an offset');
  let found=[];
- let add=(d,matched)=>{if(d.getUTCFullYear()<2000||d.getUTCFullYear()>2100)throw Error('deadline year must be 2000-2100');
-  if(!found.some(f=>f.d.getTime()==d.getTime()))found.push({d,matched})};
+ let add=(d,matched,trace)=>{if(d.getUTCFullYear()<2000||d.getUTCFullYear()>2100)throw Error('deadline year must be 2000-2100');
+  if(!found.some(f=>f.d.getTime()==d.getTime()))found.push({d,matched,trace})};
  for(let m of t.matchAll(/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2}|\s+(?:UTC|WIB|WITA|WIT))/gi))
-  add(parseDeadline(m[0].replace('T',' ')),m[0]);
+  add(parseDeadline(m[0].replace('T',' ')),m[0],'ISO datetime with explicit zone');
  let mon=Object.keys(MONTHS_JS).sort((a,b)=>b.length-a.length).join('|');
  let pats=[new RegExp('(?:(\\w+)[,]?\\s+)?(\\d{1,2})\\s+('+mon+')\\.?\\s+(\\d{4})(?:\\s*(?:pukul|jam|at|,)?\\s*(\\d{1,2})[:.](\\d{2})\\s*(am|pm|pagi|siang|sore|malam)?)?\\s*(UTC|WIB|WITA|WIT)\\b','gi'),'dmy',
            new RegExp('(?:(\\w+)[,]?\\s+)?('+mon+')\\.?\\s+(\\d{1,2}),?\\s+(\\d{4})(?:\\s*(?:at|,)?\\s*(\\d{1,2})[:.](\\d{2})\\s*(am|pm)?)?\\s*(UTC|WIB|WITA|WIT)\\b','gi'),'mdy'];
@@ -744,7 +789,7 @@ function parseAnnouncementJS(text){
   if(local.getUTCFullYear()!=year||local.getUTCMonth()!=MONTHS_JS[monS]||local.getUTCDate()!=day)
    throw Error('impossible calendar date in announcement');
   if(wd&&local.getUTCDay()!=WD_JS[wd])throw Error('weekday mismatch: that date is not '+wd);
-  add(new Date(local-Z[m[8].toUpperCase()]*36e5),m[0])}}
+  add(new Date(local-Z[m[8].toUpperCase()]*36e5),m[0],'named date + explicit '+m[8].toUpperCase()+(wd?' + weekday verified':''))}}
  if(!found.length){
   if(/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(t))throw Error('ambiguous numeric date in announcement (day/month order unknown); refusing to guess');
   if(new RegExp('\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+(?:'+mon+')|(?:'+mon+')\\.?\\s+\\d{1,2}','i').test(t))
@@ -754,7 +799,7 @@ function parseAnnouncementJS(text){
  let d=found[0].d,kind=/game ?jam/.test(low)?'game-jam':/bounty/.test(low)?'bounty':/airdrop/.test(low)?'airdrop':/grant/.test(low)?'grant':'hackathon';
  return{deadline_utc:d.toISOString(),deadline_input:d.toISOString().slice(0,16).replace('T',' ')+' UTC',
   zones:Object.fromEntries(Object.entries(Z).map(([z,o])=>[z,new Date(d.getTime()+o*36e5).toISOString().slice(0,16).replace('T',' ')+' '+z])),
-  matched:found[0].matched,suggested_kind:kind}}
+  matched:found[0].matched,trace:found[0].trace,suggested_kind:kind,assumptions:['timezone taken only from the announcement text','one deadline per announcement']}}
 async function parseAnnouncementUI(){
  let text=$('annText').value;lastParse=null;$('annFill').disabled=true;
  try{let r;
@@ -819,6 +864,122 @@ async function runSelfcheck(){let el=$('selfcheckOut');
   el.innerHTML='<p>'+icon('check-circle','icon icon-sm')+' <b>Static self-check OK</b> · parser '+esc(p.zones.WIB)+' · ambiguous refused '+refused+
    ' · calendar + reminders mirrored locally. Run <b>python3 server.py --selfcheck</b> for SQLite/audit proof.</p>';
  }catch(e){el.innerHTML='<p>'+icon('alert','icon icon-sm')+' Self-check failed: '+esc(e.message)+'</p>'}}
+
+/* Track tools: precision sprint freestyle endurance (mirror app_core) */
+async function sha256Hex(text){let b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function precisionTool(){let text=$('precText').value.trim()||$('annText').value.trim();$('precText').value=text;
+ try{let r;
+  if(api){let resp=await fetch('/api/tools/precision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+   r=await resp.json();if(!resp.ok)throw Error(r.error)}
+  else{let q=parseAnnouncementJS(text),d=new Date(q.deadline_utc),wib=new Date(d.getTime()+7*36e5);
+   r={tool:'precision',input:text.replace(/\s+/g,' '),verdict:'accepted',deadline_utc:q.deadline_utc,
+      deadline_input:q.deadline_input,zones:q.zones,matched:q.matched,trace:q.trace,assumptions:q.assumptions,
+      weekday:{en:d.toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'}),
+               id:['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][wib.getUTCDay()]},
+      summary_en:'Deadline is '+q.zones.UTC+' ('+q.zones.WIB+' / '+q.zones.WITA+' / '+q.zones.WIT+').',
+      summary_id:'Batas akhirnya '+q.zones.WIB+' ('+q.zones.WITA+' / '+q.zones.WIT+' / '+q.zones.UTC+').'};
+   let canon=JSON.stringify(r,Object.keys(r).sort()).replace(/":/g,'": ').replace(/,"/g,', "');
+   r.digest=await sha256Hex(canon)}
+  lastCert=r;$('precDownload').disabled=false;
+  $('precOut').innerHTML=icon('check-circle','icon icon-sm')+' <b>Certificate accepted</b><br>'+esc(r.summary_en)+'<br><small>'+esc(r.summary_id)+'</small><br>'+
+   Object.values(r.zones).map(esc).join(' · ')+'<br><small>'+esc(r.trace)+'</small><br><code>sha256 '+esc(r.digest)+'</code>';
+ }catch(e){$('precOut').innerHTML=icon('alert','icon icon-sm')+' <b>Refused:</b> '+esc(e.message)}}
+let lastCert=null;
+function downloadCertificate(){if(!lastCert)return;
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(lastCert,null,2)],{type:'application/json'}));
+ a.download='deadline-certificate.json';a.click();URL.revokeObjectURL(a.href)}
+async function verifyCertificateUI(){try{let cert=JSON.parse($('precVerify').value),r;
+  if(api){let resp=await fetch('/api/tools/precision/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({certificate:cert})});
+   r=await resp.json();if(!resp.ok)throw Error(r.error)}
+  else{let fresh=null;try{let q=parseAnnouncementJS(cert.input||'');
+    fresh={deadline_utc:q.deadline_utc,deadline_input:q.deadline_input,zones:q.zones,matched:q.matched,trace:q.trace}}
+   catch(e){r={valid:false,mismatched_fields:['input'],reason:'input no longer parses: '+e.message}}
+   if(fresh){let bad=Object.keys(fresh).filter(k=>JSON.stringify(cert[k])!==JSON.stringify(fresh[k]));
+    r={valid:!bad.length,mismatched_fields:bad,reason:bad.length?'fields differ from a fresh strict parse: '+bad.join(', '):'certificate matches a fresh strict parse'}}}
+  $('precOut').innerHTML=icon(r.valid?'check-circle':'alert','icon icon-sm')+' <b>Certificate '+(r.valid?'valid':'INVALID')+'</b><br><small>'+esc(r.reason)+'</small>';
+ }catch(e){$('precOut').innerHTML=icon('alert','icon icon-sm')+' <b>Verify failed:</b> '+esc(e.message)}}
+function sprintCountJS(code,limit){if(!String(code||'').trim())throw Error('code text required');
+ if(code.length>200000)throw Error('code too large (max 200000 chars)');
+ limit=parseInt(limit,10);if(!(limit>=1&&limit<=100000))throw Error('limit must be 1-100000');
+ let lines=code.split(/\r\n|\r|\n/);if(lines.length&&lines[lines.length-1]==='')lines.pop();
+ let codeLines=lines.filter(l=>l.trim()&&!/^(#|\/\/|\/\*|\*|--)/.test(l.trim()));
+ let blank=lines.filter(l=>!l.trim()).length,longest=lines.reduce((a,l,i)=>l.length>a.length?{number:i+1,length:l.length}:a,{number:0,length:0});
+ return{tool:'sprint',total_lines:lines.length,code_lines:codeLines.length,
+  blank_lines:blank,comment_lines:lines.length-codeLines.length-blank,chars:code.length,limit,
+  remaining:limit-lines.length,cut_needed:Math.max(0,lines.length-limit),
+  budget_used_pct:Math.round(1000*lines.length/limit)/10,longest_line:longest,
+  long_lines_over_100:lines.filter(l=>l.length>100).length,
+  avg_chars_per_code_line:codeLines.length?Math.round(10*codeLines.reduce((a,l)=>a+l.length,0)/codeLines.length)/10:0,
+  within_limit:lines.length<=limit,
+  verdict:lines.length+'/'+limit+' lines — '+(lines.length<=limit?'inside the Sprint cap':(lines.length-limit)+' over the Sprint cap')}}
+async function sprintTool(){try{let code=$('sprintCode').value,limit=$('sprintLimit').value,r;
+  if(api){let resp=await fetch('/api/tools/sprint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,limit:+limit})});
+   r=await resp.json();if(!resp.ok)throw Error(r.error)}
+  else r=sprintCountJS(code,limit);
+  $('sprintOut').innerHTML=icon(r.within_limit?'check-circle':'alert','icon icon-sm')+' <b>'+esc(r.verdict)+'</b>'+
+   '<div class="healthline" style="margin:8px 0"><i style="width:'+Math.min(100,r.budget_used_pct)+'%"></i></div><small>'+
+   r.budget_used_pct+'% of budget · '+r.code_lines+' code · '+r.comment_lines+' comment · '+r.blank_lines+' blank · '+
+   r.chars+' chars · longest line '+r.longest_line.number+' ('+r.longest_line.length+' chars) · '+
+   r.long_lines_over_100+' lines over 100 chars · avg '+r.avg_chars_per_code_line+' chars/code line'+
+   (r.cut_needed?' · cut '+r.cut_needed+' lines':'')+'</small>';
+ }catch(e){$('sprintOut').innerHTML=icon('alert','icon icon-sm')+' '+esc(e.message)}}
+const FREESTYLE_PARTS={mechanic:['one-button timing','route planning on a shrinking map','trading identical-looking cards','rhythm call-and-response','gravity flipping','echo recording and replay','sorting by sound alone','balancing a shared tower'],
+ twist:['the controls swap every 20 seconds','you play as the obstacle','every mistake helps your rival','the timer runs backwards','the crowd votes on the next rule','darkness hides one lane','your last run becomes the boss','winning early makes it harder'],
+ constraint:['playable in 60 seconds','one screen, no scrolling','works fully offline','readable from 3 metres away','no text needed to learn it','two players, one keyboard','ends with a shareable result card','under 300 lines of code']};
+let lastFreestyle=null;
+let freeVariants=[];
+function pickFreestyle(i){lastFreestyle=freeVariants[i];$('freeCreate').disabled=false;
+ document.querySelectorAll('[data-free]').forEach((b,j)=>b.setAttribute('aria-pressed',j==i))}
+async function freestyleTool(){try{let seed=$('freeSeed').value.trim()||'deadline-ops',count=+$('freeCount').value,r;
+  if(api){let resp=await fetch('/api/tools/freestyle?seed='+encodeURIComponent(seed)+'&count='+count);r=await resp.json();if(!resp.ok)throw Error(r.error)}
+  else{let variants=[];
+   for(let n=0;n<count;n++){let sd=n?seed+'#'+(n+1):seed;
+    let b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sd))),pick={};
+    Object.entries(FREESTYLE_PARTS).forEach(([k,v],i)=>pick[k]=v[b[i]%v.length]);
+    variants.push({...pick,prompt:'Build '+pick.mechanic+', but '+pick.twist+'; constraint: '+pick.constraint+'.'})}
+   r={tool:'freestyle',seed,...variants[0],count,variants}}
+  freeVariants=r.variants||[r];pickFreestyle(0);
+  $('freeOut').innerHTML=freeVariants.map((v,i)=>'<button type="button" class="alt" data-free="'+i+'" aria-pressed="'+(i==0)+'" onclick="pickFreestyle('+i+')" style="display:block;width:100%;text-align:left;margin:0 0 6px">'+icon('bulb','icon icon-sm')+' '+esc(v.prompt)+'</button>').join('')+
+   '<small>seed: '+esc(r.seed)+' · tap a variant, then create its deadline</small>';
+ }catch(e){$('freeOut').innerHTML=icon('alert','icon icon-sm')+' '+esc(e.message)}}
+function freestyleCreate(){if(!lastFreestyle)return;let f=$('form');
+ f.name.value='Freestyle: '+lastFreestyle.mechanic;f.kind.value='other';f.status.value='idea';f.priority.value='normal';
+ f.deadline.value=new Date(Date.now()+48*36e5+7*36e5).toISOString().slice(0,16).replace('T',' ')+' WIB';
+ f.tags.value='freestyle,'+lastFreestyle.seed;f.notes.value=lastFreestyle.prompt;
+ $('add').scrollIntoView({behavior:'smooth'});f.name.focus()}
+function enduranceJS(){let now=Date.now(),open=projects.filter(p=>!['won','lost','archived'].includes(p.status));
+ let avg=projects.length?Math.round(projects.reduce((a,p)=>a+health(p),0)/projects.length):null;
+ let overdue=open.filter(p=>new Date(p.deadline_utc)<now).length;
+ let sorted=[...open].sort((a,b)=>new Date(a.deadline_utc)-new Date(b.deadline_utc)),conf=0;
+ for(let i=0;i<sorted.length;i++)for(let j=i+1;j<sorted.length;j++){
+  if((new Date(sorted[j].deadline_utc)-new Date(sorted[i].deadline_utc))/36e5>48)break;conf++}
+ let checks=[{name:'projects tracked',ok:projects.length>0,detail:projects.length+' project(s), '+open.length+' open'},
+  {name:'nothing overdue',ok:overdue==0,detail:overdue+' overdue open project(s)'},
+  {name:'no 48h conflicts',ok:conf==0,detail:conf+' conflict pair(s) within 48 hours'},
+  {name:'average health at least 70',ok:avg!==null&&avg>=70,detail:'avg health '+(avg??'—')+'/100'}];
+ let score=Math.round(100*checks.filter(c=>c.ok).length/checks.length);
+ let weakest=projects.length?[...projects].sort((a,b)=>health(a)-health(b))[0]:null;
+ let nxt=sorted.find(p=>new Date(p.deadline_utc)>=now)||null,actions=[];
+ if(!projects.length)actions.push('Add your first deadline or load the optional sample demo.');
+ if(overdue)actions.push('Rescue '+overdue+' overdue project(s): submit, extend, or archive.');
+ if(conf)actions.push('Resolve '+conf+' conflict pair(s) within 48 hours: focus the earlier deadline first.');
+ if(weakest&&health(weakest)<70)actions.push('Weakest project '+weakest.name+' (health '+health(weakest)+'): add URL, notes and tags.');
+ if(!actions.length)actions.push('No gaps: keep the next deadline in focus and submit early.');
+ return{tool:'endurance',score,checks,actions,
+  weakest:weakest?{name:weakest.name,health:health(weakest)}:null,
+  next_deadline:nxt?{name:nxt.name,countdown:cd(new Date(nxt.deadline_utc)).label}:null,
+  total:projects.length,open:open.length,avg_health:avg,
+  conflicts:conf,overdue,verdict:score==100?'system holding together':'gaps to close before the deadline'}}
+async function enduranceTool(){try{let r;
+  if(api){let resp=await fetch('/api/tools/endurance');r=await resp.json();if(!resp.ok)throw Error(r.error)}
+  else r=enduranceJS();
+  $('endOut').innerHTML=icon(r.score==100?'check-circle':'alert','icon icon-sm')+' <b>Readiness '+r.score+'/100</b> — '+esc(r.verdict)+'<br>'+
+   r.checks.map(c=>'<small>'+icon(c.ok?'check':'x','icon icon-sm')+' '+esc(c.name)+': '+esc(c.detail)+'</small>').join('<br>')+
+   (r.next_deadline?'<br><small>Next: '+esc(r.next_deadline.name)+' in '+esc(r.next_deadline.countdown)+'</small>':'')+
+   '<br><b>Next actions</b><br>'+(r.actions||[]).map(a=>'<small>'+icon('arrow-right','icon icon-sm')+' '+esc(a)+'</small>').join('<br>');
+ }catch(e){$('endOut').innerHTML=icon('alert','icon icon-sm')+' '+esc(e.message)}}
+
 
 load();setInterval(tick,1000);
 </script></body></html>

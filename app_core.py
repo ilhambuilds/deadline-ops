@@ -255,7 +255,11 @@ PALETTE_ACTIONS=[
  {"id":"parse","label":"Parse announcement","hint":"paste event text, strict zone","keywords":"parse announcement pengumuman paste extract"},
  {"id":"view:calendar","label":"View: Calendar","hint":"month grid WIB","keywords":"view calendar kalender month bulan"},
  {"id":"reminders","label":"Reminder center","hint":"7d 48h 24h 1h","keywords":"reminder pengingat bell notify"},
- {"id":"selfcheck","label":"System self-check","hint":"audit + integrity","keywords":"selfcheck health system soak integrity"},
+ {"id":"selfcheck","label":"System self-check","hint":"audit + integrity","keywords":"selfcheck health system soak integrity"}, {"id":"tools","label":"Track tools","hint":"precision sprint freestyle endurance","keywords":"track tools precision sprint freestyle endurance lane alat"},
+ {"id":"tool:precision","label":"Precision certificate","hint":"strict deadline proof","keywords":"precision certificate proof exact sertifikat"},
+ {"id":"tool:sprint","label":"Sprint line counter","hint":"300-line cap check","keywords":"sprint lines count cap baris"},
+ {"id":"tool:freestyle","label":"Freestyle prompt","hint":"deterministic idea seed","keywords":"freestyle idea prompt seed ide"},
+ {"id":"tool:endurance","label":"Endurance readiness","hint":"system holding together","keywords":"endurance readiness system scope"},
 ]
 
 def palette_search(items, query=""):
@@ -453,3 +457,179 @@ def from_ics(text):
             "notes":desc.replace("\\n"," ")[:2000],"tags":["ics-import"]}))
     if not out: raise ValueError("no VEVENT found in ICS")
     return out
+
+# --- Track tools: Precision / Sprint / Freestyle / Endurance, one system ---
+def precision_certificate(text):
+    """Deadline proof certificate: strict parse + canonical zones + SHA-256 digest.
+
+    The digest is tamper-evidence, not a signature: verify_certificate()
+    re-parses the original text and compares every field, so an edited
+    certificate fails even if its digest was recomputed.
+    """
+    r = parse_announcement(text)
+    dt = datetime.fromisoformat(r["deadline_utc"])
+    wib = dt + timedelta(hours=ZONES["WIB"])
+    weekday = {"en": dt.strftime("%A"),
+               "id": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][wib.weekday()]}
+    cert = {"tool": "precision", "input": " ".join(str(text).split()),
+            "verdict": "accepted", "deadline_utc": r["deadline_utc"],
+            "deadline_input": r["deadline_input"], "zones": r["zones"],
+            "matched": r["matched"], "trace": r["trace"],
+            "assumptions": r["assumptions"], "weekday": weekday,
+            "summary_en": f"Deadline is {r['zones']['UTC']} "
+                          f"({r['zones']['WIB']} / {r['zones']['WITA']} / {r['zones']['WIT']}).",
+            "summary_id": f"Batas akhirnya {r['zones']['WIB']} "
+                          f"({r['zones']['WITA']} / {r['zones']['WIT']} / {r['zones']['UTC']})."}
+    cert["digest"] = hashlib.sha256(
+        json.dumps(cert, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return cert
+
+def verify_certificate(cert):
+    """True only if cert matches a fresh parse of its own input, field by field."""
+    if not isinstance(cert, dict) or not cert.get("input"):
+        return False
+    try:
+        fresh = precision_certificate(cert["input"])
+    except ValueError:
+        return False
+    return all(cert.get(k) == fresh[k] for k in fresh)
+
+def verify_certificate_detail(cert):
+    """Verify plus name every mismatched field, so tampering is explainable."""
+    if not isinstance(cert, dict) or not cert.get("input"):
+        return {"tool": "precision", "valid": False,
+                "mismatched_fields": ["input"], "reason": "certificate has no input text"}
+    try:
+        fresh = precision_certificate(cert["input"])
+    except ValueError as e:
+        return {"tool": "precision", "valid": False,
+                "mismatched_fields": ["input"], "reason": f"input no longer parses: {e}"}
+    bad = sorted(k for k in fresh if cert.get(k) != fresh[k])
+    return {"tool": "precision", "valid": not bad, "mismatched_fields": bad,
+            "reason": "certificate matches a fresh strict parse" if not bad
+                      else "fields differ from a fresh strict parse: " + ", ".join(bad),
+            "deadline_utc": fresh["deadline_utc"]}
+
+def sprint_line_count(code, limit=300):
+    """Sprint lane budget check: count lines against the 300-line cap.
+
+    Counts every physical line (the strict reading), and also reports
+    non-blank, non-comment code lines so the margin is transparent.
+    """
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("code text required")
+    if len(code) > 200_000:
+        raise ValueError("code too large (max 200000 chars)")
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        raise ValueError("limit must be a number") from None
+    if not 1 <= limit <= 100_000:
+        raise ValueError("limit must be 1-100000")
+    lines = code.splitlines()
+    code_lines = [l for l in lines if l.strip()
+                  and not l.strip().startswith(("#", "//", "/*", "*", "--"))]
+    total = len(lines)
+    longest = max(enumerate(lines, 1), key=lambda x: len(x[1]), default=(0, ""))
+    return {"tool": "sprint", "total_lines": total, "code_lines": len(code_lines),
+            "blank_lines": sum(1 for l in lines if not l.strip()),
+            "comment_lines": total - len(code_lines) - sum(1 for l in lines if not l.strip()),
+            "chars": len(code), "limit": limit, "remaining": limit - total,
+            "cut_needed": max(0, total - limit),
+            "budget_used_pct": round(100 * total / limit, 1),
+            "longest_line": {"number": longest[0], "length": len(longest[1])},
+            "long_lines_over_100": sum(1 for l in lines if len(l) > 100),
+            "avg_chars_per_code_line": round(
+                sum(len(l) for l in code_lines) / len(code_lines), 1) if code_lines else 0,
+            "within_limit": total <= limit,
+            "verdict": f"{total}/{limit} lines — "
+                       + ("inside the Sprint cap" if total <= limit
+                          else f"{total - limit} over the Sprint cap")}
+
+FREESTYLE_PARTS = {
+    "mechanic": ["one-button timing", "route planning on a shrinking map",
+                 "trading identical-looking cards", "rhythm call-and-response",
+                 "gravity flipping", "echo recording and replay",
+                 "sorting by sound alone", "balancing a shared tower"],
+    "twist": ["the controls swap every 20 seconds", "you play as the obstacle",
+              "every mistake helps your rival", "the timer runs backwards",
+              "the crowd votes on the next rule", "darkness hides one lane",
+              "your last run becomes the boss", "winning early makes it harder"],
+    "constraint": ["playable in 60 seconds", "one screen, no scrolling",
+                   "works fully offline", "readable from 3 metres away",
+                   "no text needed to learn it", "two players, one keyboard",
+                   "ends with a shareable result card", "under 300 lines of code"],
+}
+def _freestyle_one(seed):
+    digest = hashlib.sha256(seed.encode()).digest()
+    pick = {k: v[digest[i] % len(v)] for i, (k, v) in enumerate(FREESTYLE_PARTS.items())}
+    return {**pick, "prompt": f"Build {pick['mechanic']}, but {pick['twist']}; "
+                              f"constraint: {pick['constraint']}."}
+
+def freestyle_prompt(seed="", count=1):
+    """Deterministic original-idea prompts: same seed, same prompts, every time.
+
+    count>1 returns variants seeded seed#2, seed#3, ... so a builder can
+    compare a small set without losing reproducibility.
+    """
+    seed = str(seed or "deadline-ops").strip()[:120] or "deadline-ops"
+    try:
+        count = int(count)
+    except (TypeError, ValueError):
+        raise ValueError("count must be a number") from None
+    if not 1 <= count <= 5:
+        raise ValueError("count must be 1-5")
+    variants = [_freestyle_one(seed if i == 0 else f"{seed}#{i + 1}")
+                for i in range(count)]
+    return {"tool": "freestyle", "seed": seed, **variants[0],
+            "count": count, "variants": variants}
+
+def endurance_readiness(items, now=None):
+    """Endurance lane check: is the whole system holding together right now?"""
+    now = now or datetime.now(timezone.utc)
+    enriched = [enrich(p, now) for p in items]
+    open_items = [p for p in items if p.get("status") in OPEN_STATUSES]
+    avg = round(sum(e["health"] for e in enriched) / len(enriched)) if enriched else None
+    overdue = sum(1 for e in enriched if e["countdown"]["urgency"] == "overdue"
+                  and e["status"] in OPEN_STATUSES)
+    conf = conflicts(items, now=now)
+    checks = [
+        {"name": "projects tracked", "ok": len(items) > 0,
+         "detail": f"{len(items)} project(s), {len(open_items)} open"},
+        {"name": "nothing overdue", "ok": overdue == 0,
+         "detail": f"{overdue} overdue open project(s)"},
+        {"name": "no 48h conflicts", "ok": not conf,
+         "detail": f"{len(conf)} conflict pair(s) within 48 hours"},
+        {"name": "average health at least 70", "ok": avg is not None and avg >= 70,
+         "detail": f"avg health {avg if avg is not None else '—'}/100"},
+    ]
+    score = round(100 * sum(1 for c in checks if c["ok"]) / len(checks))
+    weakest = min(enriched, key=lambda e: e["health"], default=None)
+    upcoming = [e for e in enriched if e["status"] in OPEN_STATUSES
+                and e["countdown"]["seconds"] >= 0]
+    nxt = min(upcoming, key=lambda e: e["deadline_utc"], default=None)
+    actions = []
+    if not items:
+        actions.append("Add your first deadline or load the optional sample demo.")
+    if overdue:
+        actions.append(f"Rescue {overdue} overdue project(s): submit, extend, or archive.")
+    for c in conf[:3]:
+        actions.append(f"Conflict: focus {c['focus']} first "
+                       f"({c['a']} vs {c['b']}, {c['hours_apart']}h apart).")
+    if weakest and weakest["health"] < 70:
+        missing = [k for k in ("url", "notes") if not weakest.get(k)]
+        if not weakest.get("tags"):
+            missing.append("tags")
+        actions.append(f"Weakest project {weakest['name']} (health {weakest['health']})"
+                       + (f": add {', '.join(missing)}." if missing else ": review its plan."))
+    if not actions:
+        actions.append("No gaps: keep the next deadline in focus and submit early.")
+    return {"tool": "endurance", "score": score, "checks": checks, "actions": actions,
+            "weakest": ({"name": weakest["name"], "health": weakest["health"],
+                         "deadline_utc": weakest["deadline_utc"]} if weakest else None),
+            "next_deadline": ({"name": nxt["name"], "deadline_utc": nxt["deadline_utc"],
+                               "countdown": nxt["countdown"]["label"]} if nxt else None),
+            "total": len(items), "open": len(open_items), "avg_health": avg,
+            "conflicts": len(conf), "overdue": overdue,
+            "verdict": "system holding together" if score == 100
+                       else "gaps to close before the deadline"}
