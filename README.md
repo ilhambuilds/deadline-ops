@@ -25,6 +25,18 @@ parser, calendar, reminders, templates, track tools, local assistant,
 command palette, hash-chained audit log, Timeline/Table and export, all
 from the same live API + SQLite data)
 
+## Judge tour (60 seconds)
+
+1. Open the live demo and click **Sample demo**, then open any project
+   card: one deadline shown in WIB, WITA, WIT and UTC at once
+2. Paste an announcement with no timezone into the parser: it refuses
+   with a reason instead of guessing, then add the zone and it accepts
+3. In server mode, open the audit log and run the tamper check: every
+   write is hash-chained, and editing a stored row is detected, not hidden
+
+That loop is the whole claim: strict input, four-zone truth, and a
+record that survives being killed mid-write (measured soak below).
+
 ![Deadline Ops dashboard page](docs/deadline-ops-separate-pages-desktop.png)
 
 ![Deadline Ops AI assistant page on mobile](docs/deadline-ops-separate-pages-mobile.png)
