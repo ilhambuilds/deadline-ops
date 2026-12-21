@@ -15,8 +15,13 @@ A complete command center for a solo builder juggling hackathons, bounties,
 airdrops and game jams across Indonesian time zones. One system, end to end:
 browser UI → REST API → SQLite → hash-chained audit log.
 
+**Measured crash evidence:** 3 SIGKILL cycles mid-write, 369/369
+client-counted creates survived restart, audit hash chain valid
+(full table under Measured endurance evidence below).
+
 **Live demo:** https://deadline-ops-d71.pages.dev/
-(static localStorage mode; run the server below for the full API + SQLite system)
+(static localStorage mode only: no SQLite and no hash-chained audit there;
+run the server below for the full API + SQLite system)
 
 **Server-mode demo video:** https://youtu.be/fW_CkUvYark
 (170 seconds, live full-screen recording of the local server with narration:
